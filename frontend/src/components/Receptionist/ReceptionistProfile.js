@@ -18,20 +18,12 @@ export default function ReceptionistProfile() {
   const [age, setAge] = useState("");
   const [gender, setGender] = useState("");
   const [address, setAddress] = useState("");
-  const [dayOfWorking, setDayOfWorking] = useState("");
-  const [shiftTime, setShiftTime] = useState("");
   const [role, setRole] = useState("");
   const [joiningDate, setJoiningDate] = useState("");
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [password, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-
-  const [confirmPasswordVisibility, setConfirmPasswordVisibility] =
-    useState(true);
-  const [newPasswordVisibility, setNewPasswordVisibility] = useState(true);
-  const [currentPasswordVisibility, setCurrentPasswordVisibility] =
-    useState(true);
 
   const [errors, setErrors] = useState({});
 
@@ -51,8 +43,6 @@ export default function ReceptionistProfile() {
         setAge(r.age);
         setGender(r.gender);
         setAddress(r.address);
-        setDayOfWorking(r.dayOfWork);
-        setShiftTime(r.shiftTiming);
         setRole(r.user.role);
         setJoiningDate(format(new Date(r.joiningDate), "dd MMM yyyy"));
       } catch (err) {
@@ -60,7 +50,7 @@ export default function ReceptionistProfile() {
       }
     }
     loadData();
-  }, []);
+  }, [userId]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -259,7 +249,7 @@ export default function ReceptionistProfile() {
                 Current Password <span className="req">*</span>
               </label>
               <input
-                type={currentPasswordVisibility ? "password" : "text"}
+                type="password"
                 disabled={!editMode}
                 className={errors.currentPassword ? "input error" : "input"}
                 onChange={(e) => setCurrentPassword(e.target.value)}
@@ -274,7 +264,7 @@ export default function ReceptionistProfile() {
                 New Password <span className="req">*</span>
               </label>
               <input
-                type={newPasswordVisibility ? "password" : "text"}
+                type="password"
                 disabled={!editMode}
                 className={errors.password ? "input error" : "input"}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -286,7 +276,7 @@ export default function ReceptionistProfile() {
                 Confirm Password <span className="req">*</span>
               </label>
               <input
-                type={confirmPasswordVisibility ? "password" : "text"}
+                type="password"
                 disabled={!editMode}
                 className={errors.confirmPassword ? "input error" : "input"}
                 onChange={(e) => setConfirmPassword(e.target.value)}

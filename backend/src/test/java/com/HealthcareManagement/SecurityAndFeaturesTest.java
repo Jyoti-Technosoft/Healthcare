@@ -53,6 +53,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -262,5 +263,46 @@ class SecurityAndFeaturesTest {
                         .content("{\"email\":\"bad\"}"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.status").value(429));
+    }
+
+    @Test
+    void passwordResetRequiresValidOtpAndInvalidatesAfterUse() throws Exception {
+        User u = new User();
+        u.setId(401L);
+        u.setEmail("reset@healthcare.com");
+        u.setRole("Patient");
+        u.setOtp(null);
+        u.setOtpExpirationTime(null);
+
+        when(userService.getUserByEmail("reset@healthcare.com")).thenReturn(Optional.of(u));
+
+        // Null OTP on verifyOTP should safely return 400 (no NPE)
+        mockMvc.perform(post("/superAdmin/forgotPassword/verifyOTP")
+                        .param("emailId", "reset@healthcare.com")
+                        .param("otp", "123456"))
+                .andExpect(status().isBadRequest());
+
+        // Attempting changePassword without OTP must be rejected
+        mockMvc.perform(put("/superAdmin/forgotPassword/changePassword")
+                        .param("emailId", "reset@healthcare.com")
+                        .param("newPassword", "NewSecret@1"))
+                .andExpect(status().isBadRequest());
+
+        // Valid OTP succeeds and clears OTP so replay fails
+        u.setOtp("654321");
+        u.setOtpExpirationTime(LocalDateTime.now().plusMinutes(5));
+
+        mockMvc.perform(put("/superAdmin/forgotPassword/changePassword")
+                        .param("emailId", "reset@healthcare.com")
+                        .param("newPassword", "NewSecret@1")
+                        .param("otp", "654321"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("Password updated successfully!"));
+
+        mockMvc.perform(put("/superAdmin/forgotPassword/changePassword")
+                        .param("emailId", "reset@healthcare.com")
+                        .param("newPassword", "AnotherSecret@2")
+                        .param("otp", "654321"))
+                .andExpect(status().isBadRequest());
     }
 }

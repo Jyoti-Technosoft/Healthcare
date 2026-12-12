@@ -484,12 +484,13 @@ export async function verifyOTP(emailId, otp) {
         throw error;
     }
 }
-export async function changePassword(emailId, newPassword) {
+export async function changePassword(emailId, newPassword, otp) {
     try {
         const response = await axios.put(`${API_BASE_URL}/superAdmin/forgotPassword/changePassword`,null,{
             params: {
                 emailId,
-                newPassword
+                newPassword,
+                otp
             }
         });
         return response.data;

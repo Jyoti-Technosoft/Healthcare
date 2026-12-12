@@ -28,6 +28,10 @@ const PatientHealthreport = ({ appointment, patient, onBack }) => {
 
   useEffect(() => {
     const fetchData = async () => {
+      if (!appointment?.id) {
+        setLoading(false);
+        return;
+      }
       try {
         const appointmentId = appointment.id;
         const data = await getHealthreportsByAppointmentId(
@@ -42,7 +46,7 @@ const PatientHealthreport = ({ appointment, patient, onBack }) => {
       }
     };
     fetchData();
-  }, []);
+  }, [appointment.id, authToken]);
 
   // pagination logic
   const totalPages = Math.ceil(healthReport.length / rowsPerPage);

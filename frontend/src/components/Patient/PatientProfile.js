@@ -72,7 +72,7 @@ export default function PatientProfile() {
       }
     }
     fetchProfile();
-  }, []);
+  }, [authToken, userId]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

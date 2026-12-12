@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -87,6 +88,8 @@ public class SuperAdminController {
 
     @Autowired
     private BCryptPasswordEncoder passwordEncoder;
+
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
 
     @PostMapping(value="/auth/registerUsers")
@@ -403,6 +406,8 @@ public class SuperAdminController {
             mail.setSubject("Your OTP for password reset");
             mail.setMessage("Your OTP is: " + otp);
             superAdminService.sendMail(emailId,mail);
+            auditLogService.logAs(emailId, "Anonymous", "PASSWORD_RESET_OTP_SENT", "User",
+                    String.valueOf(user.getId()), "Password reset OTP dispatched");
             return "OTP sent successfully!!!";
         } else {
             return "User with email ID " + emailId + " does not exist!";
@@ -410,39 +415,61 @@ public class SuperAdminController {
     }
 
     @PostMapping("/forgotPassword/verifyOTP")
-    public String verifyOtp(@RequestParam String emailId, @RequestParam String otp) {
+    public ResponseEntity<String> verifyOtp(@RequestParam String emailId, @RequestParam String otp) {
         Optional<User> userOptional = userService.getUserByEmail(emailId);
         if (userOptional.isPresent()) {
             User user = userOptional.get();
-            if (user.getOtp().equals(otp) && LocalDateTime.now().isBefore(user.getOtpExpirationTime())) {
-                // OTP is correct and not expired
-                return "OTP verified successfully!";
+            if (isOtpValid(user, otp)) {
+                return ResponseEntity.ok("OTP verified successfully!");
             } else {
-                return "Invalid or expired OTP!";
+                return ResponseEntity.badRequest().body("Invalid or expired OTP!");
             }
         } else {
-            return "User with email ID " + emailId + " does not exist!";
-        }
-    }
-    @PutMapping("/forgotPassword/changePassword")
-    public String updatePassword(@RequestParam String emailId, @RequestParam String newPassword) {
-        Optional<User> userOptional = userService.getUserByEmail(emailId);
-        if (userOptional.isPresent()) {
-            User user = userOptional.get();
-            // Encrypt the new password before saving it
-            String encryptedPassword = passwordEncoder.encode(newPassword);
-            user.setPassword(encryptedPassword);
-            userService.saveUser(user);
-            return "Password updated successfully!";
-        } else {
-            return "User with email ID " + emailId + " does not exist!";
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body("User with email ID " + emailId + " does not exist!");
         }
     }
 
+    @PutMapping("/forgotPassword/changePassword")
+    public ResponseEntity<String> updatePassword(
+            @RequestParam String emailId,
+            @RequestParam String newPassword,
+            @RequestParam(required = false) String otp) {
+        Optional<User> userOptional = userService.getUserByEmail(emailId);
+        if (userOptional.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body("User with email ID " + emailId + " does not exist!");
+        }
+        User user = userOptional.get();
+        if (!isOtpValid(user, otp)) {
+            auditLogService.logAs(emailId, "Anonymous", "PASSWORD_RESET_REJECTED", "User",
+                    String.valueOf(user.getId()), "Missing, invalid, or expired OTP on password reset");
+            return ResponseEntity.badRequest().body("Invalid or expired OTP!");
+        }
+        if (newPassword == null || newPassword.length() < 6) {
+            return ResponseEntity.badRequest().body("Password must be at least 6 characters");
+        }
+        String encryptedPassword = passwordEncoder.encode(newPassword);
+        user.setPassword(encryptedPassword);
+        user.setOtp(null);
+        user.setOtpExpirationTime(null);
+        user.setUpdatedTime(LocalDateTime.now());
+        userService.saveUser(user);
+        auditLogService.logAs(user.getEmail(), user.getRole(), "PASSWORD_RESET_COMPLETED", "User",
+                String.valueOf(user.getId()), "Password updated via verified OTP");
+        return ResponseEntity.ok("Password updated successfully!");
+    }
+
+    private boolean isOtpValid(User user, String otp) {
+        return user.getOtp() != null
+                && otp != null
+                && user.getOtpExpirationTime() != null
+                && user.getOtp().equals(otp.trim())
+                && LocalDateTime.now().isBefore(user.getOtpExpirationTime());
+    }
 
     private String generateOTP() {
-        Random random = new Random();
-        int otp = 100000 + random.nextInt(900000);
+        int otp = 100000 + SECURE_RANDOM.nextInt(900000);
         return String.valueOf(otp);
     }
 }

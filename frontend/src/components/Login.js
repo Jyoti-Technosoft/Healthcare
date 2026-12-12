@@ -40,6 +40,7 @@ function Login() {
 
   // 1 = Login, 2 = Forgot, 3 = OTP, 4 = Reset
   const [activePage, setActivePage] = useState(1);
+  const [verifiedOtp, setVerifiedOtp] = useState("");
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -84,9 +85,15 @@ function Login() {
 
   // Navigation Helpers
   const goToForgot = () => setActivePage(2);
-  const backToLogin = () => setActivePage(1);
+  const backToLogin = () => {
+    setVerifiedOtp("");
+    setActivePage(1);
+  };
   const goToOTP = () => setActivePage(3);
-  const goToReset = () => setActivePage(4);
+  const goToReset = (otpCode) => {
+    setVerifiedOtp(otpCode || "");
+    setActivePage(4);
+  };
 
   // Role metadata
   const roleContexts = {
@@ -520,7 +527,7 @@ function Login() {
 
               {/* Dynamic View 4: Reset Password */}
               {activePage === 4 && (
-                <ResetPassword email={email} backToLogin={backToLogin} />
+                <ResetPassword email={email} otp={verifiedOtp} backToLogin={backToLogin} />
               )}
             </div>
           </section>

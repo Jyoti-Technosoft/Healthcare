@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 // REMOVED: import DataTable from "react-data-table-component";
 import {
   getAllAppointmentsForPatient,
@@ -38,11 +38,7 @@ export default function PatientAppointments() {
 
   const formatDate = (d) => dateFormatter(d);
 
-  useEffect(() => {
-    fetchAll();
-  }, []);
-
-  const fetchAll = async () => {
+  const fetchAll = useCallback(async () => {
     try {
       const patientData = await getPatientApi(userId, authToken);
       setPatients(patientData);
@@ -60,7 +56,11 @@ export default function PatientAppointments() {
     } catch (err) {
       console.error("Error loading data:", err);
     }
-  };
+  }, [userId, authToken]);
+
+  useEffect(() => {
+    fetchAll();
+  }, [fetchAll]);
 
   const handleSearch = (e) => {
     const value = e.target.value.toLowerCase();

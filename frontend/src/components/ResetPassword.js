@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { changePassword } from './Api';
 import { ToastContainer, toast } from 'react-toastify';
 
-function ResetPassword({ email, backToLogin }) {
+function ResetPassword({ email, otp, backToLogin }) {
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [showPassword1, setShowPassword1] = useState(false); 
@@ -35,13 +35,14 @@ function ResetPassword({ email, backToLogin }) {
         }
         try {
             setLoading(true);
-            await changePassword(email, newPassword);
+            await changePassword(email, newPassword, otp);
             toast.success("Password changed successfully!");
             setTimeout(() => {
                 backToLogin();
             }, 1500);
         } catch (error) {
-            toast.error(typeof error === 'string' ? error : "Failed to update password"); 
+            const msg = error?.response?.data;
+            toast.error(typeof msg === 'string' ? msg : "Failed to update password"); 
         } finally {
             setLoading(false);
         }

@@ -49,9 +49,9 @@ function OTPVerification({ email, verifyOTPCompo, backToLogin }) {
                 setLoading(false);
                 return;
             }
-            verifyOTPCompo();
+            verifyOTPCompo(otpString);
         } catch (error) {
-            toast.error('Invalid or expired OTP!'); 
+            toast.error(error?.response?.data || 'Invalid or expired OTP!'); 
         } finally {
             setLoading(false);
         }

@@ -23,6 +23,8 @@ export default function AdminDashboard() {
   const [doctor, setDoctor] = useState([]);
   const [analytics, setAnalytics] = useState(null);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [auditSearch, setAuditSearch] = useState("");
+  const [auditLimit, setAuditLimit] = useState(10);
 
   // --- PAGINATION STATE ---
   const [page, setPage] = useState(1);
@@ -48,7 +50,7 @@ export default function AdminDashboard() {
         setReceptionist(data.filter((u) => u.role === "Receptionist"));
         setDoctor(data.filter((u) => u.role === "Doctor"));
         setAnalytics(analyticsRes);
-        setAuditLogs(Array.isArray(logsRes) ? logsRes.slice(0, 10) : []);
+        setAuditLogs(Array.isArray(logsRes) ? logsRes : []);
       } catch (error) {
         console.error("Error fetching users:", error);
       }
@@ -339,62 +341,101 @@ export default function AdminDashboard() {
       </div>
 
       {/* SECURITY & CLINICAL AUDIT TRAIL */}
-      <div className="appointments-box mt-4">
-        <div className="appointments-header">
-          <div className="d-flex align-items-center gap-2">
-            <span className="material-symbols-outlined text-primary" style={{ fontSize: "22px" }}>verified_user</span>
-            <h3 className="mb-0">Recent Security &amp; Clinical Audit Trail</h3>
-          </div>
-          <span className="badge bg-light text-secondary border">Latest {auditLogs.length} events</span>
-        </div>
-        <div className="box-content">
-          <div className="table-wrapper">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Action</th>
-                  <th>Actor</th>
-                  <th>Target</th>
-                  <th>Details</th>
-                  <th>Timestamp</th>
-                </tr>
-              </thead>
-              <tbody>
-                {auditLogs.length > 0 ? (
-                  auditLogs.map((log) => (
-                    <tr key={log.id}>
-                      <td>
-                        <span className="badge bg-primary-subtle text-primary rounded-pill px-2.5 py-1" style={{ fontSize: "11px" }}>
-                          {log.action}
-                        </span>
-                      </td>
-                      <td className="fw-medium text-dark">
-                        {log.actorEmail || "System"}{" "}
-                        <small className="text-muted">({log.actorRole || "-"})</small>
-                      </td>
-                      <td className="text-secondary">
-                        {log.targetType || "-"} {log.targetId ? `#${log.targetId}` : ""}
-                      </td>
-                      <td className="text-muted" style={{ maxWidth: "300px" }}>
-                        {log.details || "-"}
-                      </td>
-                      <td className="text-secondary" style={{ fontSize: "12px", whiteSpace: "nowrap" }}>
-                        {log.createdTime ? new Date(log.createdTime).toLocaleString() : "-"}
-                      </td>
+      {(() => {
+        const q = auditSearch.trim().toLowerCase();
+        const filteredLogs = q
+          ? auditLogs.filter(
+              (log) =>
+                (log.action || "").toLowerCase().includes(q) ||
+                (log.actorEmail || "").toLowerCase().includes(q) ||
+                (log.details || "").toLowerCase().includes(q) ||
+                (log.targetType || "").toLowerCase().includes(q)
+            )
+          : auditLogs;
+        const displayedLogs = auditLimit === "all" ? filteredLogs : filteredLogs.slice(0, Number(auditLimit));
+        return (
+          <div className="appointments-box mt-4">
+            <div className="appointments-header flex-wrap gap-2">
+              <div className="d-flex align-items-center gap-2">
+                <span className="material-symbols-outlined text-primary" style={{ fontSize: "22px" }}>verified_user</span>
+                <h3 className="mb-0">Recent Security &amp; Clinical Audit Trail</h3>
+              </div>
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                <input
+                  type="text"
+                  className="form-control form-control-sm"
+                  style={{ width: "210px" }}
+                  placeholder="Filter action, actor, or target..."
+                  value={auditSearch}
+                  onChange={(e) => setAuditSearch(e.target.value)}
+                />
+                <select
+                  className="form-select form-select-sm"
+                  style={{ width: "auto" }}
+                  value={auditLimit}
+                  onChange={(e) => setAuditLimit(e.target.value)}
+                >
+                  <option value={10}>Show 10</option>
+                  <option value={25}>Show 25</option>
+                  <option value="all">Show all ({filteredLogs.length})</option>
+                </select>
+                <span className="badge bg-light text-secondary border">
+                  {displayedLogs.length} of {filteredLogs.length} events
+                </span>
+              </div>
+            </div>
+            <div className="box-content">
+              <div className="table-wrapper">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Action</th>
+                      <th>Actor</th>
+                      <th>Target</th>
+                      <th>Details</th>
+                      <th>Timestamp</th>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan="5" className="no-data">
-                      Audit events will appear automatically as users sign in and update clinical records.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody>
+                    {displayedLogs.length > 0 ? (
+                      displayedLogs.map((log) => (
+                        <tr key={log.id}>
+                          <td>
+                            <span className="badge bg-primary-subtle text-primary rounded-pill px-2.5 py-1" style={{ fontSize: "11px" }}>
+                              {log.action}
+                            </span>
+                          </td>
+                          <td className="fw-medium text-dark">
+                            {log.actorEmail || "System"}{" "}
+                            <small className="text-muted">({log.actorRole || "-"})</small>
+                          </td>
+                          <td className="text-secondary">
+                            {log.targetType || "-"} {log.targetId ? `#${log.targetId}` : ""}
+                          </td>
+                          <td className="text-muted" style={{ maxWidth: "300px" }}>
+                            {log.details || "-"}
+                          </td>
+                          <td className="text-secondary" style={{ fontSize: "12px", whiteSpace: "nowrap" }}>
+                            {log.createdTime ? new Date(log.createdTime).toLocaleString() : "-"}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan="5" className="no-data">
+                          {auditLogs.length > 0
+                            ? "No audit events match your filter."
+                            : "Audit events will appear automatically as users sign in and update clinical records."}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        );
+      })()}
     </div>
   );
 }
