@@ -4,6 +4,7 @@ import { useSelector, useDispatch } from "react-redux";
 
 import { setActiveTab } from "../../../actions/submenuActions";
 import {
+  getAdminApi,
   getDoctorsWithIdApi,
   getReceptionistApi,
   getPatientApi,
@@ -39,7 +40,7 @@ export default function Sidebar() {
     async function fetchUserData() {
       try {
         if (userRole === "Receptionist") {
-          const data = await getReceptionistApi(userId);
+          const data = await getReceptionistApi(userId, authToken);
           setProfileData({ name: data.name, gender: data.gender });
         } else if (userRole === "Patient") {
           const data = await getPatientApi(userId, authToken);
@@ -52,7 +53,11 @@ export default function Sidebar() {
             designation: data.designation,
           });
         } else {
-          setProfileData({ name: "Admin" });
+          const data = await getAdminApi(userId, authToken);
+          setProfileData({
+            name: data.name || Cookies.get("email") || "Admin",
+            gender: data.gender || "",
+          });
         }
       } catch (error) {
         console.error(error);

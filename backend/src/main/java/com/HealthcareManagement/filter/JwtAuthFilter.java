@@ -28,6 +28,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 
     @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return "/health".equals(path) || "/health/".equals(path) || "/api/health".equals(path);
+    }
+
+    @Override
     protected void doFilterInternal(HttpServletRequest request, jakarta.servlet.http.HttpServletResponse response, jakarta.servlet.FilterChain filterChain) throws jakarta.servlet.ServletException, IOException {
         String authHeader = request.getHeader("Authorization");
         String token = null;

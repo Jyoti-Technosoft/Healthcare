@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { setActiveTab } from "../../actions/submenuActions";
-import { getReceptionistApi, getDoctorsWithIdApi, getPatientApi } from "../Api";
+import { getAdminApi, getReceptionistApi, getDoctorsWithIdApi, getPatientApi } from "../Api";
 import Cookies from "js-cookie";
 import "../../assets/css/Admin/header.css";
 
@@ -45,7 +45,7 @@ export default function Header() {
       try {
         const token = Cookies.get("authToken");
         if (userRole === "Receptionist") {
-          const data = await getReceptionistApi(userId);
+          const data = await getReceptionistApi(userId, token);
           setGender(data.gender);
           setUserName(data.name);
         } else if (userRole === "Doctor") {
@@ -59,7 +59,9 @@ export default function Header() {
           setGender(data.gender);
           setUserName(data.name);
         } else {
-          setUserName("Admin");
+          const data = await getAdminApi(userId, token);
+          setGender(data.gender || "");
+          setUserName(data.name || Cookies.get("email") || "Admin");
         }
       } catch (error) {
         console.error("Error fetching user data:", error);
@@ -90,7 +92,6 @@ export default function Header() {
     Cookies.remove("role");
     Cookies.remove("name");
     navigate("/login");
-    window.location.reload();
   };
 
   const defaultImg =

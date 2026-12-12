@@ -34,19 +34,21 @@ export default function DoctorDashboard() {
 
   const formatAppointmentDate = (dateString) => dateFormatter(dateString);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const doctorInfo = await getDoctorsWithIdApi(userId, token);
-        const doctorId = doctorInfo.id;
+  const fetchDoctorAppointments = async () => {
+    try {
+      const doctorInfo = await getDoctorsWithIdApi(userId, token);
+      const doctorId = doctorInfo.id;
 
-        const data = await getAppointmentWithoutHealthReport(doctorId, token);
-        setAppointment(data);
-      } catch (error) {
-        console.error("Error fetching appointments:", error);
-      }
-    };
-    fetchData();
+      const data = await getAppointmentWithoutHealthReport(doctorId, token);
+      setAppointment(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error("Error fetching appointments:", error);
+    }
+  };
+
+  useEffect(() => {
+    fetchDoctorAppointments();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, token]);
 
   // --- Height Sync Logic ---
@@ -74,16 +76,16 @@ export default function DoctorDashboard() {
 
   const getTodaysAppointments = () => {
     const today = new Date().toISOString().slice(0, 10);
+    const isArrived = (a) => String(a.arrive) === "1";
     const arrived = appointment.filter(
-      (a) => a.appointmentDate === today && a.arrive === 1
+      (a) => a.appointmentDate === today && isArrived(a)
     );
     const notArrived = appointment.filter(
-      (a) => a.appointmentDate === today && a.arrive !== 1
+      (a) => a.appointmentDate === today && !isArrived(a)
     );
-    const sortedArrived = arrived.sort(
-      (a, b) => new Date(a.appointmentTime) - new Date(b.appointmentTime)
-    );
-    return [...sortedArrived, ...notArrived];
+    const sortByTime = (a, b) =>
+      (a.appointmentTime || "").localeCompare(b.appointmentTime || "");
+    return [...arrived.sort(sortByTime), ...notArrived.sort(sortByTime)];
   };
 
   const upcomingAppointments = appointment
@@ -400,6 +402,10 @@ export default function DoctorDashboard() {
           handleRemovePrescription={handleRemovePrescription}
           handleCloseButtonClick={handleCloseButtonClick}
           handleCloseModal={handleCloseModal}
+          onSuccess={() => {
+            handleCloseModal();
+            fetchDoctorAppointments();
+          }}
         />
       )}
     </div>

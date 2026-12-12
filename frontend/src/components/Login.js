@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import Header from "./Header";
 import { Link, useNavigate } from "react-router-dom";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import { validateRequireEmail, validateRequirePassword } from "./Validations";
 import { handleAdminLogin } from "./AdminAuthHelper";
 import ForgotPassword from "./ForgotPassword";
@@ -17,6 +19,24 @@ function Login() {
   const [loginError, setLoginError] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [selectedRole, setSelectedRole] = useState("doctor");
+  const [showDemoAccounts, setShowDemoAccounts] = useState(false);
+
+  const demoAccounts = [
+    { label: "Doctor", roleKey: "doctor", email: "dr.sharma@healthcare.com", password: "Healthcare@123" },
+    { label: "Reception", roleKey: "receptionist", email: "reception1@healthcare.com", password: "Healthcare@123" },
+    { label: "Patient", roleKey: "patient", email: "patient1@healthcare.com", password: "Healthcare@123" },
+    { label: "Admin", roleKey: "superadmin", email: "admin1@healthcare.com", password: "Healthcare@123" },
+    { label: "SuperAdmin", roleKey: "superadmin", email: "superadmin2@healthcare.com", password: "Healthcare@123" },
+  ];
+
+  const fillDemoAccount = (acc) => {
+    setSelectedRole(acc.roleKey);
+    setEmail(acc.email);
+    setPassword(acc.password);
+    setEmailError("");
+    setPasswordError("");
+    setLoginError("");
+  };
 
   // 1 = Login, 2 = Forgot, 3 = OTP, 4 = Reset
   const [activePage, setActivePage] = useState(1);
@@ -95,6 +115,7 @@ function Login() {
   return (
     <>
       <Header />
+      <ToastContainer position="top-right" autoClose={2500} />
       <div className="aegis-auth-page">
         {/* Step Progress / Context Pill for Password Recovery */}
         {activePage > 1 && (
@@ -428,6 +449,45 @@ function Login() {
                     </button>
                   </form>
 
+                  {/* Demo Quick-Fill Helper */}
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-light w-100 border d-flex align-items-center justify-content-between px-3 py-2 rounded-3"
+                      style={{ fontSize: "12px", borderColor: "#dce4ee" }}
+                      onClick={() => setShowDemoAccounts((prev) => !prev)}
+                    >
+                      <span className="d-inline-flex align-items-center gap-1.5 fw-semibold text-secondary">
+                        <span className="material-symbols-outlined text-primary" style={{ fontSize: "16px" }}>bolt</span>
+                        Quick-Fill Demo Account
+                      </span>
+                      <span className="material-symbols-outlined text-secondary" style={{ fontSize: "18px" }}>
+                        {showDemoAccounts ? "expand_less" : "expand_more"}
+                      </span>
+                    </button>
+
+                    {showDemoAccounts && (
+                      <div className="p-2.5 mt-2 rounded-3 border bg-light" style={{ borderColor: "#dce4ee" }}>
+                        <div className="d-flex flex-wrap gap-1.5">
+                          {demoAccounts.map((acc) => (
+                            <button
+                              key={acc.email}
+                              type="button"
+                              className="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1 fw-semibold"
+                              style={{ fontSize: "11px" }}
+                              onClick={() => fillDemoAccount(acc)}
+                            >
+                              {acc.label}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="text-muted mt-1.5" style={{ fontSize: "11px" }}>
+                          Select a role to populate demo credentials, then click Sign In.
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   {/* SSO Divider */}
                   <div className="position-relative text-center my-3">
                     <hr className="my-0" style={{ borderColor: "#bfc7d2" }} />
@@ -446,7 +506,7 @@ function Login() {
                         type="button"
                         className="btn btn-outline-secondary w-100 py-2 rounded-3 d-flex align-items-center justify-content-center gap-2"
                         style={{ fontSize: "12px", borderColor: "#bfc7d2", color: "#3f4850" }}
-                        onClick={() => alert("Redirecting to Epic Systems SSO provider...")}
+                        onClick={() => toast.info("Epic Systems SSO requires organization IdP configuration.")}
                       >
                         <span className="rounded-circle bg-danger" style={{ width: "8px", height: "8px" }}></span>
                         <span>Epic Systems SSO</span>
@@ -457,7 +517,7 @@ function Login() {
                         type="button"
                         className="btn btn-outline-secondary w-100 py-2 rounded-3 d-flex align-items-center justify-content-center gap-2"
                         style={{ fontSize: "12px", borderColor: "#bfc7d2", color: "#3f4850" }}
-                        onClick={() => alert("SMART on FHIR Gateway integration active")}
+                        onClick={() => toast.info("SMART on FHIR gateway is enabled for enterprise deployments.")}
                       >
                         <span className="rounded-circle bg-primary" style={{ width: "8px", height: "8px" }}></span>
                         <span>SMART on FHIR</span>

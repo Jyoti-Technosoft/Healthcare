@@ -1,8 +1,18 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import Cookies from "js-cookie";
 import Header from "./Header";
 import { getDoctorsApi } from "./Api";
 import "../assets/css/Global/Doctors.css";
+
+function formatDoctorShift(doc) {
+  if (!doc) return "Regular Hours";
+  const parts = [];
+  if (doc.morningTiming && doc.morningTiming !== "N/A") parts.push(doc.morningTiming);
+  if (doc.eveningTiming && doc.eveningTiming !== "N/A") parts.push(doc.eveningTiming);
+  if (parts.length > 0) return parts.join(" | ");
+  return doc.shiftTime || "Regular Hours";
+}
 
 export default function Doctors() {
   const navigate = useNavigate();
@@ -63,9 +73,25 @@ export default function Doctors() {
         selectedSpecialty === "all" ||
         (doc.specialities && doc.specialities.trim().toLowerCase() === selectedSpecialty.toLowerCase());
 
-      const matchesShift =
-        selectedShift === "all" ||
-        (doc.shiftTime && doc.shiftTime.toLowerCase().includes(selectedShift.toLowerCase()));
+      const matchesShift = (() => {
+        if (selectedShift === "all") return true;
+        if (selectedShift === "morning") {
+          return (
+            (doc.morningTiming && doc.morningTiming !== "N/A") ||
+            (doc.shiftTime && doc.shiftTime.toLowerCase().includes("morning"))
+          );
+        }
+        if (selectedShift === "evening") {
+          return (
+            (doc.eveningTiming && doc.eveningTiming !== "N/A") ||
+            (doc.shiftTime && doc.shiftTime.toLowerCase().includes("evening"))
+          );
+        }
+        return (
+          doc.shiftTime &&
+          doc.shiftTime.toLowerCase().includes(selectedShift.toLowerCase())
+        );
+      })();
 
       return matchesSearch && matchesSpecialty && matchesShift;
     });
@@ -73,11 +99,11 @@ export default function Doctors() {
 
   // Navigate to booking or login flow
   const handleBookAppointment = () => {
-    const token = localStorage.getItem("token") || sessionStorage.getItem("token");
+    const token = Cookies.get("authToken");
     if (!token) {
       navigate("/login");
     } else {
-      navigate("/patient");
+      navigate("/dashboard");
     }
   };
 
@@ -260,7 +286,7 @@ export default function Doctors() {
                           </div>
                           <div className="text-success fw-semibold d-flex align-items-center gap-1.5">
                             <span className="material-symbols-outlined text-success" style={{ fontSize: "15px" }}>schedule</span>
-                            <span>Shift: {doctor.shiftTime || "Regular Hours"}</span>
+                            <span className="text-truncate">{formatDoctorShift(doctor)}</span>
                           </div>
                         </div>
                       </div>
@@ -377,11 +403,11 @@ export default function Doctors() {
                   </div>
                   <div className="d-flex justify-content-between py-1.5 border-bottom">
                     <span className="text-secondary fw-semibold">Shift Hours:</span>
-                    <span className="text-dark">{selectedDoctorModal.shiftTime || "Regular Clinic Hours"}</span>
+                    <span className="text-dark">{formatDoctorShift(selectedDoctorModal)}</span>
                   </div>
                   <div className="d-flex justify-content-between py-1.5 border-bottom">
                     <span className="text-secondary fw-semibold">Working Days:</span>
-                    <span className="text-dark">{selectedDoctorModal.dayOfWorking || "Monday - Saturday"}</span>
+                    <span className="text-dark">{selectedDoctorModal.visitingDays || selectedDoctorModal.dayOfWorking || "Monday - Saturday"}</span>
                   </div>
                   <div className="d-flex justify-content-between py-1.5">
                     <span className="text-secondary fw-semibold">Consultation Fee:</span>

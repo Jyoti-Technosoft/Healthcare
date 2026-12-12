@@ -17,7 +17,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @RestController
-@CrossOrigin(origins = "http://localhost:3001", methods = {RequestMethod.OPTIONS, RequestMethod.GET, RequestMethod.POST}, allowCredentials = "true")
 @RequestMapping("/receptionist")
 @Api(value = "Receptionist Controller", tags = "Receptionist Controller", description = "APIs for Receptionist-related operations")
 public class ReceptionistController {
@@ -185,10 +184,30 @@ public class ReceptionistController {
         }
         appointments.forEach(appointment -> {
             appointment.setArrive("1");
+            appointment.setUpdatedTime(java.time.LocalDateTime.now());
             appointmentRepository.save(appointment);
         });
 
         return new ResponseEntity<>("Arrival status updated successfully", HttpStatus.OK);
+    }
+
+    @PutMapping("/auth/updateAppointmentStatus/{appointmentId}")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin')")
+    public ResponseEntity<String> updateSingleAppointmentStatus(
+            @PathVariable Long appointmentId,
+            @RequestParam("arrive") String arrive) {
+        if (!Arrays.asList("0", "1", "-1").contains(arrive)) {
+            return ResponseEntity.badRequest().body("Invalid status value. Allowed values: 0, 1, -1");
+        }
+        Optional<Appointment> optionalAppointment = appointmentRepository.findById(appointmentId);
+        if (optionalAppointment.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Appointment not found");
+        }
+        Appointment appointment = optionalAppointment.get();
+        appointment.setArrive(arrive);
+        appointment.setUpdatedTime(java.time.LocalDateTime.now());
+        appointmentRepository.save(appointment);
+        return ResponseEntity.ok("Appointment status updated successfully");
     }
 
     @GetMapping("/auth/getAllDoctorsLeaveRequest")

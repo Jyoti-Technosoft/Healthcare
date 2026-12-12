@@ -1,208 +1,175 @@
 import axios from 'axios';
 import Cookies from 'js-cookie';
-const token = Cookies.get('authToken');
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8082';
 
+const apiClient = axios.create({
+    baseURL: API_BASE_URL,
+});
+
+apiClient.interceptors.request.use((config) => {
+    const cookieToken = Cookies.get('authToken');
+    const existingAuth = config.headers?.Authorization;
+    if ((!existingAuth || existingAuth === 'Bearer undefined' || existingAuth === 'Bearer null') && cookieToken) {
+        config.headers = config.headers || {};
+        config.headers.Authorization = `Bearer ${cookieToken}`;
+    }
+    return config;
+});
+
+function authHeaders(tokenOverride) {
+    const authToken = tokenOverride || Cookies.get('authToken');
+    return authToken ? { Authorization: `Bearer ${authToken}` } : {};
+}
+
 export async function loginAdminApi(userData) {
-    try {
-        const response = await axios.post(`${API_BASE_URL}/superAdmin/loginAdmin`, userData);
-        return response.data;
-    } catch (error) {
-        throw error;
-    }
+    const response = await apiClient.post('/superAdmin/loginAdmin', userData);
+    return response.data;
 }
 
-export async function registerUserApi(userData) {
-    try {
-
-        const response = await axios.post(`${API_BASE_URL}/superAdmin/auth/registerUsers`, userData,{
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        });
-        return response.data;
-    } catch (error) {
-        throw error;
-    }
+export async function registerUserApi(userData, token) {
+    const response = await apiClient.post('/superAdmin/auth/registerUsers', userData, {
+        headers: authHeaders(token),
+    });
+    return response.data;
 }
 
-export async function getReceptionistApi(userId) {
-    try {
-
-        const response = await axios.get(`${API_BASE_URL}/superAdmin/getReceptionist/${userId}`);
-        return response.data;
-    } catch (error) {
-        throw error;
-    }
+export async function getAdminApi(userId, token) {
+    const response = await apiClient.get(`/superAdmin/getAdmin/${userId}`, {
+        headers: authHeaders(token),
+    });
+    return response.data;
 }
+
+export async function getReceptionistApi(userId, token) {
+    const response = await apiClient.get(`/superAdmin/getReceptionist/${userId}`, {
+        headers: authHeaders(token),
+    });
+    return response.data;
+}
+
 export async function getPatientApi(userId, token) {
-    try {
-
-        const response = await axios.get(`${API_BASE_URL}/superAdmin/getPatient/${userId}`,{
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        });
-        return response.data;
-    } catch (error) {
-        throw error;
-    }
+    const response = await apiClient.get(`/superAdmin/getPatient/${userId}`, {
+        headers: authHeaders(token),
+    });
+    return response.data;
 }
-export async function getDoctorsWithIdApi(userId, token) {
-    try {
 
-        const response = await axios.get(`${API_BASE_URL}/doctor/auth/getDoctor/${userId}`,{
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        });
-        return response.data;
-    } catch (error) {
-        throw error;
-    }
+export async function getDoctorsWithIdApi(userId, token) {
+    const response = await apiClient.get(`/doctor/auth/getDoctor/${userId}`, {
+        headers: authHeaders(token),
+    });
+    return response.data;
 }
 
 export async function registerDoctorApi(userData, doctorImageData, token) {
-    try {
-        const formData = new FormData();
-        formData.append('userDTOString', JSON.stringify(userData));
-        formData.append('image', doctorImageData);
+    const formData = new FormData();
+    formData.append('userDTOString', JSON.stringify(userData));
+    formData.append('image', doctorImageData);
 
-        const response = await axios.post(`${API_BASE_URL}/superAdmin/auth/registerDoctors`, formData, {
-            headers: {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'multipart/form-data'
-            },
-        });
-        return response.data;
-    } catch (error) {
-        throw error;
-    }
+    const response = await apiClient.post('/superAdmin/auth/registerDoctors', formData, {
+        headers: {
+            ...authHeaders(token),
+            'Content-Type': 'multipart/form-data',
+        },
+    });
+    return response.data;
 }
 
 export async function getDoctorsApi() {
-    try {
-
-        const response = await axios.get(`${API_BASE_URL}/superAdmin/getAllDoctorsWithImages`);
-        return response.data;
-    } catch (error) {
-        throw error;
-    }
+    const response = await apiClient.get('/superAdmin/getAllDoctorsWithImages');
+    return response.data;
 }
 
-
 export async function updateReceptionistProfileApi(userId, email, currentPassword, password, name, contact, gender, dateOfBirth, address, age, navigate) {
-    try {
-        if (!token) {
-            console.log('User not authenticated. Redirecting to login...');
-            navigate('/login');
-            return;
-        }
-        const userData = {
-            email,
-            currentPassword,
-            password,
-            name,
-            contact,
-            gender,
-            dateOfBirth,
-            address,
-            age,
-        }
-
-        const response = await axios.put(`${API_BASE_URL}/receptionist/auth/updateReceptionistProfile/${userId}`,userData,{
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        });
-        alert("Profile updated Successfully");
-        return response.data;
-    } catch (error) {
-        alert(error);
-        throw error;
+    const activeToken = Cookies.get('authToken');
+    if (!activeToken) {
+        if (navigate) navigate('/login');
+        return;
     }
+    const userData = {
+        email,
+        currentPassword,
+        password,
+        name,
+        contact,
+        gender,
+        dateOfBirth,
+        address,
+        age,
+    };
+
+    const response = await apiClient.put(`/receptionist/auth/updateReceptionistProfile/${userId}`, userData, {
+        headers: authHeaders(activeToken),
+    });
+    return response.data;
 }
 
 export async function updatePatientProfileApi(patientId, email, currentPassword, password, name, contact, gender, dateOfBirth, address, age, weight, height, navigate) {
-    try {
-        const userData = {
-            email,
-            currentPassword,
-            password,
-            name,
-            contact,
-            gender,
-            dateOfBirth,
-            address,
-            age,
-            weight,
-            height,
-        }
-
-        const response = await axios.put(`${API_BASE_URL}/patient/auth/updatePatientProfile/${patientId}`,userData,{
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        });
-        return response.data;
-    } catch (error) {
-        throw error;
+    const activeToken = Cookies.get('authToken');
+    if (!activeToken && navigate) {
+        navigate('/login');
+        return;
     }
+    const userData = {
+        email,
+        currentPassword,
+        password,
+        name,
+        contact,
+        gender,
+        dateOfBirth,
+        address,
+        age,
+        weight,
+        height,
+    };
+
+    const response = await apiClient.put(`/patient/auth/updatePatientProfile/${patientId}`, userData, {
+        headers: authHeaders(activeToken),
+    });
+    return response.data;
 }
 
 export async function updateDoctorProfileApi(
     userId, email, currentPassword, password, name, contact, gender, dateOfBirth, address, age,
     qualification, designation, specialities, department, morningTiming, eveningTiming, visitingDays, navigate
 ) {
-    try {
-        if (!token) {
-            console.log('User not authenticated. Redirecting to login...');
-            navigate('/login');
-            return;
-        }
-        const userData = {
-            email,
-            currentPassword,
-            password,
-            name,
-            contact,
-            gender,
-            dateOfBirth,
-            address,
-            age,
-            qualification,
-            designation,
-            specialities,
-            department,
-            morningTiming,
-            eveningTiming,
-            visitingDays
-        }
-
-        const response = await axios.put(`${API_BASE_URL}/doctor/auth/updateDoctorProfile/${userId}`,userData,{
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        });
-        return response.data;
-    } catch (error) {
-        throw error;
+    const activeToken = Cookies.get('authToken');
+    if (!activeToken) {
+        if (navigate) navigate('/login');
+        return;
     }
+    const userData = {
+        email,
+        currentPassword,
+        password,
+        name,
+        contact,
+        gender,
+        dateOfBirth,
+        address,
+        age,
+        qualification,
+        designation,
+        specialities,
+        department,
+        morningTiming,
+        eveningTiming,
+        visitingDays,
+    };
+
+    const response = await apiClient.put(`/doctor/auth/updateDoctorProfile/${userId}`, userData, {
+        headers: authHeaders(activeToken),
+    });
+    return response.data;
 }
 
-export async function registerPatientApi(userData) {
-    try {
-
-        const response = await axios.post(`${API_BASE_URL}/superAdmin/auth/registerPatient`, userData,{
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        });
-        return response.data;
-    } catch (error) {
-        throw error;
-    }
+export async function registerPatientApi(userData, token) {
+    const response = await apiClient.post('/superAdmin/auth/registerPatient', userData, {
+        headers: authHeaders(token),
+    });
+    return response.data;
 }
 
 export async function getSearchPatientsApi(query, token) {
@@ -437,17 +404,19 @@ export async function getAllUsers(token) {
     }
 }
 export async function updatePatientArrive(appointmentIds, token) {
-    try {
-        const appointmentIdsParam = appointmentIds.join(','); // Convert array to comma-separated string
-        const response = await axios.put(`${API_BASE_URL}/receptionist/auth/todayAppointment?appointmentIds=${appointmentIdsParam}`, null, {
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        });
-        return response.data;
-    } catch (error) {
-        throw error;
-    }
+    const appointmentIdsParam = appointmentIds.join(',');
+    const response = await apiClient.put(`/receptionist/auth/todayAppointment?appointmentIds=${appointmentIdsParam}`, null, {
+        headers: authHeaders(token),
+    });
+    return response.data;
+}
+
+export async function updateAppointmentStatusApi(appointmentId, arrive, token) {
+    const response = await apiClient.put(`/receptionist/auth/updateAppointmentStatus/${appointmentId}`, null, {
+        params: { arrive },
+        headers: authHeaders(token),
+    });
+    return response.data;
 }
 export async function doctorLeaveRequest(fromDate, toDate, fromTime, toTime, reason, doctorId, token) {
     try {

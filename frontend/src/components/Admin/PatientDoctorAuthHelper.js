@@ -1,12 +1,11 @@
 import { registerPatientApi } from "../Api";
-import Cookies from 'js-cookie'; 
+import Cookies from 'js-cookie';
+import { toast } from 'react-toastify';
 
 export async function handlePatientRegistration(name, contact, email, dateOfBirth, gender, age, weight, height, address, navigate) {
-
     try {
         const token = Cookies.get('authToken');
         if (!token) {
-            console.log('User not authenticated. Redirecting to login...');
             navigate('/login');
             return;
         }
@@ -21,10 +20,9 @@ export async function handlePatientRegistration(name, contact, email, dateOfBirt
             height,
             address,
         };
-        await registerPatientApi(userData);
-        alert("Patient Registration Successfully");
-
+        await registerPatientApi(userData, token);
+        toast.success("Patient registered successfully");
     } catch (err) {
-        alert("Registration failed! Please try again.");
+        toast.error("Registration failed! Please try again.");
     }
 }

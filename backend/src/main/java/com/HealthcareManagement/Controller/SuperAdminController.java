@@ -2,7 +2,9 @@ package com.HealthcareManagement.Controller;
 
 
 import com.HealthcareManagement.Model.*;
+import com.HealthcareManagement.Repository.AdminRepository;
 import com.HealthcareManagement.Repository.DoctorRepository;
+import com.HealthcareManagement.Repository.UserRepository;
 import com.HealthcareManagement.Service.EmailService;
 import com.HealthcareManagement.Service.StorageService;
 import com.HealthcareManagement.Service.impl.*;
@@ -26,7 +28,6 @@ import java.util.*;
 
 
 @RestController
-@CrossOrigin(origins = "http://localhost:3001", methods = {RequestMethod.OPTIONS, RequestMethod.GET, RequestMethod.POST}, allowCredentials = "true")
 @RequestMapping("/superAdmin")
 @Api(value = "Super Admin Controller", tags = "Super Admin Controller", description = "APIs for super-admin-related operations")
 public class SuperAdminController {
@@ -56,6 +57,12 @@ public class SuperAdminController {
     private DoctorRepository doctorRepository;
 
     @Autowired
+    private AdminRepository adminRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
     private UserServiceImpl userService;
 
     @Autowired
@@ -65,7 +72,6 @@ public class SuperAdminController {
     @PostMapping(value="/auth/registerUsers")
     @PreAuthorize("hasAnyAuthority('SuperAdmin', 'Admin', 'Receptionist')")
     @ApiOperation(value = "Register a new user", notes = "Registers a new user with the provided details.")
-    @CrossOrigin(origins = "http://localhost:3001")
     public ResponseEntity<String> register(@RequestBody UserDTO userDTO){
         try{
             return superAdminService.registration(userDTO);
@@ -120,6 +126,25 @@ public class SuperAdminController {
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.singletonMap("error", "Error occurred during authentication. Please try again later."));
         }
+    }
+
+    @GetMapping("/getAdmin/{userId}")
+    @PreAuthorize("hasAnyAuthority('SuperAdmin','Admin')")
+    public ResponseEntity<?> getAdmin(@PathVariable Long userId) {
+        Optional<Admin> adminOptional = adminRepository.findByUserId(userId);
+        if (adminOptional.isPresent()) {
+            return ResponseEntity.ok(adminOptional.get());
+        }
+        Optional<User> userOptional = userRepository.findById(userId);
+        if (userOptional.isPresent()) {
+            User user = userOptional.get();
+            Map<String, Object> fallback = new HashMap<>();
+            fallback.put("name", "SuperAdmin".equals(user.getRole()) ? "Super Admin" : "Admin");
+            fallback.put("email", user.getEmail());
+            fallback.put("role", user.getRole());
+            return ResponseEntity.ok(fallback);
+        }
+        return ResponseEntity.notFound().build();
     }
 
     @GetMapping("/getReceptionist/{userId}")
@@ -186,7 +211,6 @@ public class SuperAdminController {
 
     @PostMapping("/auth/registerPatient")
     @PreAuthorize("hasAnyAuthority('SuperAdmin', 'Admin', 'Receptionist')")
-    @CrossOrigin(origins = "http://localhost:3001")
     public ResponseEntity<String> registerPatient(@RequestBody PatientDTO patientDTO){
         try{
             return superAdminService.registerPatient(patientDTO);

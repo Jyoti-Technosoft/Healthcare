@@ -25,24 +25,26 @@ export default function Appointments() {
     return dateFormatter(dateString);
   }
 
+  const fetchDoctorQueue = async () => {
+    try {
+      const doctorInfo = await getDoctorsWithIdApi(userId, authToken);
+      const fetchedDoctorId = doctorInfo.id;
+      const data = await getAppointmentWithoutHealthReport(
+        fetchedDoctorId,
+        authToken
+      );
+      const appointmentsData = Array.isArray(data) ? data : [];
+      setAppointments(appointmentsData);
+      setFilteredAppointments(appointmentsData);
+      setLoading(false);
+    } catch (error) {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const doctorInfo = await getDoctorsWithIdApi(userId, authToken);
-        const fetchedDoctorId = doctorInfo.id;
-        const data = await getAppointmentWithoutHealthReport(
-          fetchedDoctorId,
-          authToken
-        );
-        const appointmentsData = Array.isArray(data) ? data : [];
-        setAppointments(appointmentsData);
-        setFilteredAppointments(appointmentsData);
-        setLoading(false);
-      } catch (error) {
-        setLoading(false);
-      }
-    };
-    fetchData();
+    fetchDoctorQueue();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, authToken]);
 
   // --- PAGINATION LOGIC ---
@@ -246,6 +248,10 @@ export default function Appointments() {
             handleRemovePrescription={handleRemovePrescription}
             handleCloseButtonClick={handleCloseButtonClick}
             handleCloseModal={handleCloseModal}
+            onSuccess={() => {
+              handleCloseModal();
+              fetchDoctorQueue();
+            }}
           />
         )}
       </div>

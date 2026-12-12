@@ -91,12 +91,21 @@ export default function Banner() {
 
   // Handle appointment booking redirect based on auth
   const handleBookAppointment = () => {
-    const role = Cookies.get("role");
-    if (role === "PATIENT") {
+    const token = Cookies.get("authToken");
+    if (token) {
       navigate("/dashboard");
     } else {
       navigate("/login");
     }
+  };
+
+  const formatDoctorShift = (doc) => {
+    if (!doc) return "Regular Hours";
+    const parts = [];
+    if (doc.morningTiming && doc.morningTiming !== "N/A") parts.push(doc.morningTiming);
+    if (doc.eveningTiming && doc.eveningTiming !== "N/A") parts.push(doc.eveningTiming);
+    if (parts.length > 0) return parts.join(" | ");
+    return doc.shiftTime || "Regular Hours";
   };
 
 
@@ -373,7 +382,7 @@ export default function Banner() {
                             </div>
                             <div className="text-success fw-semibold d-flex align-items-center gap-1.5">
                               <span className="material-symbols-outlined text-success" style={{ fontSize: "16px" }}>schedule</span>
-                              <span>Shift: {doctor.shiftTime || "Regular Hours"}</span>
+                              <span className="text-truncate">{formatDoctorShift(doctor)}</span>
                             </div>
                           </div>
                         </div>
@@ -808,11 +817,11 @@ export default function Banner() {
                   </div>
                   <div className="d-flex justify-content-between py-1 border-bottom">
                     <span className="text-secondary fw-semibold">Shift Hours:</span>
-                    <span className="text-dark">{selectedDoctorModal.shiftTime || "Regular Hours"}</span>
+                    <span className="text-dark">{formatDoctorShift(selectedDoctorModal)}</span>
                   </div>
                   <div className="d-flex justify-content-between py-1 border-bottom">
                     <span className="text-secondary fw-semibold">Working Days:</span>
-                    <span className="text-dark">{selectedDoctorModal.dayOfWorking || "Mon - Sat"}</span>
+                    <span className="text-dark">{selectedDoctorModal.visitingDays || selectedDoctorModal.dayOfWorking || "Mon - Sat"}</span>
                   </div>
                   <div className="d-flex justify-content-between py-1">
                     <span className="text-secondary fw-semibold">Consultation Fee:</span>

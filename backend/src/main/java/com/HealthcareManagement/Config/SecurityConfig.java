@@ -30,6 +30,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import javax.servlet.http.HttpServletResponse;
 
@@ -51,7 +52,10 @@ public class SecurityConfig implements WebMvcConfigurer {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        List<String> origins = Arrays.asList(allowedOrigins.split(","));
+        List<String> origins = Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toList());
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD", "PATCH"));
         configuration.setAllowedHeaders(Arrays.asList("*"));
@@ -67,11 +71,12 @@ public class SecurityConfig implements WebMvcConfigurer {
         http.csrf().disable()
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(requests -> requests
+                        .requestMatchers("/health", "/health/", "/api/health", "/error").permitAll()
                         .requestMatchers("/pdf/**").permitAll()
                         .requestMatchers("/superAdmin/loginAdmin").permitAll()
                         .requestMatchers("/superAdmin/forgotPassword/**").permitAll()
-                        .requestMatchers("/superAdmin/getReceptionist/**").permitAll()
-                        .requestMatchers("/superAdmin/auth/registerUsers").permitAll()
+                        .requestMatchers("/superAdmin/getReceptionist/**").authenticated()
+                        .requestMatchers("/superAdmin/auth/registerUsers").authenticated()
                         .requestMatchers("/superAdmin/getPatient/**").authenticated()
                         .requestMatchers("/superAdmin/getDoctors").permitAll()
                         .requestMatchers("/swagger-ui/**").permitAll() // Allow all access to /swagger-ui/**
@@ -84,6 +89,9 @@ public class SecurityConfig implements WebMvcConfigurer {
                         .requestMatchers("/receptionist/auth/updateReceptionistProfile").authenticated()
 
                 .anyRequest().authenticated()
+        )
+        .exceptionHandling(ex -> ex
+                .accessDeniedHandler(accessDeniedHandler())
         )
         .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
@@ -98,7 +106,10 @@ public class SecurityConfig implements WebMvcConfigurer {
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        String[] origins = allowedOrigins.split(",");
+        String[] origins = Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toArray(String[]::new);
         registry.addMapping("/**")
                 .allowedOrigins(origins)
                 .allowedMethods("*")

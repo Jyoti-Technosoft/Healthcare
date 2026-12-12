@@ -12,7 +12,8 @@ const ConsultancyModal = ({
   setPrescriptions,
   showCloseButton,
   setShowCloseButton,
-  handleCloseModal, // <--- NEW PROP
+  handleCloseModal,
+  onSuccess,
 }) => {
   const [prescriptionFields, setPrescriptionFields] = useState([
     { medicineNameInput: "", medicineDosage: "", timing: "1-1-1" },
@@ -86,10 +87,13 @@ const ConsultancyModal = ({
       await submitConsultationReport(appointmentId, data, token);
       toast.success("Health Report submitted!");
 
-      // After success, reload page to update lists
       setTimeout(() => {
-        window.location.reload();
-      }, 2000);
+        if (onSuccess) {
+          onSuccess();
+        } else if (handleCloseModal) {
+          handleCloseModal();
+        }
+      }, 1000);
     } catch (error) {
       toast.error("Failed to submit report!");
     }

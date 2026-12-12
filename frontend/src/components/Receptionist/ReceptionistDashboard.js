@@ -2,7 +2,9 @@ import React, { useEffect, useState, useRef } from "react";
 import ReactDOM from "react-dom";
 import Cookies from "js-cookie";
 import { useSelector, useDispatch } from "react-redux";
-import { getAllAppointments, getAllDoctors, getAllPatientsApi } from "../Api";
+import { getAllAppointments, getAllDoctors, getAllPatientsApi, updateAppointmentStatusApi } from "../Api";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import { dateFormatter } from "../Validations";
 import { setActiveTab } from "../../actions/submenuActions";
 import "../../assets/css/Receptionist/receptionistDashboard.css";
@@ -106,24 +108,36 @@ export default function ReceptionistDashboard() {
     if (activeTab !== menu) dispatch(setActiveTab(menu));
   };
 
-  const handleStatusChange = (rowId, newStatus) => {
-    setAppointments((prev) =>
-      prev.map((a) =>
-        a.id === rowId
-          ? { ...a, status: newStatus, arrive: newStatus === "Arrived" ? 1 : 0 }
-          : a
-      )
-    );
+  const getAppointmentStatusLabel = (row) => {
+    if (row.status) return row.status;
+    if (String(row.arrive) === "1") return "Arrived";
+    if (String(row.arrive) === "-1") return "Cancelled";
+    return "Pending";
+  };
+
+  const handleStatusChange = async (rowId, newStatus) => {
+    const arriveCode =
+      newStatus === "Arrived" ? "1" : newStatus === "Cancelled" ? "-1" : "0";
+    try {
+      await updateAppointmentStatusApi(rowId, arriveCode, token);
+      setAppointments((prev) =>
+        prev.map((a) =>
+          a.id === rowId ? { ...a, status: newStatus, arrive: arriveCode } : a
+        )
+      );
+      toast.success(`Appointment #${rowId} marked as ${newStatus}`);
+    } catch (err) {
+      console.error("Failed to update status:", err);
+      toast.error("Failed to update appointment status");
+    }
   };
 
   const todaysAppointments = () => {
     const today = new Date().toISOString().slice(0, 10);
     return appointments
       .filter((a) => a.appointmentDate === today)
-      .sort(
-        (a, b) =>
-          new Date("1970/01/01 " + a.appointmentTime) -
-          new Date("1970/01/01 " + b.appointmentTime)
+      .sort((a, b) =>
+        (a.appointmentTime || "").localeCompare(b.appointmentTime || "")
       );
   };
 
@@ -207,6 +221,41 @@ export default function ReceptionistDashboard() {
     page * rowsPerPage
   );
 
+  // Compute live operational metrics from real appointments/patients
+  const nowDate = new Date();
+  const todayStr = nowDate.toISOString().slice(0, 10);
+  const weekAgoDate = new Date(nowDate);
+  weekAgoDate.setDate(nowDate.getDate() - 7);
+  const monthAgoDate = new Date(nowDate);
+  monthAgoDate.setDate(nowDate.getDate() - 30);
+
+  const arrivedTodayCount = todays.filter(
+    (a) => String(a.arrive) === "1"
+  ).length;
+  const totalArrivedCount = appointments.filter(
+    (a) => String(a.arrive) === "1"
+  ).length;
+  const totalPendingCount = appointments.filter(
+    (a) => String(a.arrive) !== "1" && String(a.arrive) !== "-1"
+  ).length;
+  const weekAppointmentsCount = appointments.filter((a) => {
+    const d = new Date(a.appointmentDate);
+    return d >= weekAgoDate && d <= nowDate;
+  }).length;
+  const monthAppointmentsCount = appointments.filter((a) => {
+    const d = new Date(a.appointmentDate);
+    return d >= monthAgoDate && d <= nowDate;
+  }).length;
+  const arrivedPercentage =
+    appointments.length > 0
+      ? Math.round((totalArrivedCount / appointments.length) * 100)
+      : 0;
+  const nextScheduled =
+    upcomingAppointments[0] ||
+    todays.find((a) => String(a.arrive) !== "1") ||
+    todays[0] ||
+    null;
+
   const cards = [
     {
       title: "Today's Appointments",
@@ -217,11 +266,11 @@ export default function ReceptionistDashboard() {
       badgeClass: "bg-primary-subtle text-primary border border-primary-subtle",
     },
     {
-      title: "Active Scheduled Operations",
-      value: 1,
+      title: "Checked-In Today",
+      value: arrivedTodayCount,
       color: "#16a34a",
-      icon: "emergency",
-      badgeText: "On Schedule",
+      icon: "how_to_reg",
+      badgeText: "Arrived",
       badgeClass: "bg-success-subtle text-success border border-success-subtle",
     },
     {
@@ -233,17 +282,18 @@ export default function ReceptionistDashboard() {
       badgeClass: "bg-info-subtle text-info border border-info-subtle",
     },
     {
-      title: "Ward & Room Availability",
-      value: 4,
+      title: "Registered Patients",
+      value: patients.length,
       color: "#f59e0b",
-      icon: "meeting_room",
-      badgeText: "Beds Ready",
+      icon: "groups",
+      badgeText: "Patient Directory",
       badgeClass: "bg-warning-subtle text-warning border border-warning-subtle",
     },
   ];
 
   return (
     <div className="dashboard-container">
+      <ToastContainer position="top-right" autoClose={2500} />
       {/* HEADER BANNER */}
       <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
         <div>
@@ -299,7 +349,7 @@ export default function ReceptionistDashboard() {
         <div ref={appointmentsRef} className="appointments-box">
           <div className="appointments-header">
             <h3>Today's Appointments</h3>
-            <a href="#" onClick={() => setMenu("showAppointments")}>
+            <a href="#appointments" onClick={(e) => { e.preventDefault(); setMenu("showAppointments"); }}>
               Show all
             </a>
           </div>
@@ -326,17 +376,22 @@ export default function ReceptionistDashboard() {
                         {row.appointmentTime}
                       </td>
                       <td>
-                        <span
-                          className={`status ${
-                            row.status === "Arrived"
-                              ? "arrived"
-                              : row.status === "Cancelled"
-                              ? "canceled"
-                              : "pending"
-                          }`}
-                        >
-                          {row.status || "Pending"}
-                        </span>
+                        {(() => {
+                          const statusLabel = getAppointmentStatusLabel(row);
+                          return (
+                            <span
+                              className={`status ${
+                                statusLabel === "Arrived"
+                                  ? "arrived"
+                                  : statusLabel === "Cancelled"
+                                  ? "canceled"
+                                  : "pending"
+                              }`}
+                            >
+                              {statusLabel}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td style={{ textAlign: "center" }}>
                         <RowActionsMenu
@@ -389,8 +444,7 @@ export default function ReceptionistDashboard() {
         <div ref={upcomingRef} className="upcoming-box">
           <div className="upcoming-header">
             <h3>Upcoming Appointments</h3>
-            {/* EXACT COPY OF THE SHOW ALL LINK */}
-            <a href="#" onClick={() => setMenu("showAppointments")}>
+            <a href="#upcoming" onClick={(e) => { e.preventDefault(); setMenu("showAppointments"); }}>
               Show all
             </a>
           </div>
@@ -425,24 +479,24 @@ export default function ReceptionistDashboard() {
 
       {/* ------------------------ Bottom Section ------------------------ */}
       <div className="bottom-grid">
-        {/* Admit + Discharge */}
+        {/* Intake & Check-In Summary */}
         <div className="admit-discharge-column">
           <div className="bottom-box">
             <div className="box-header">
-              <h3>Admit Patient</h3>
+              <h3>Appointment Intake</h3>
             </div>
             <div className="box-stats">
               <div>
                 <span className="label">Today</span>
-                <div className="value">10</div>
+                <div className="value">{todays.length}</div>
               </div>
               <div>
-                <span className="label">This Week</span>
-                <div className="value">82</div>
+                <span className="label">Last 7 Days</span>
+                <div className="value">{weekAppointmentsCount}</div>
               </div>
               <div>
-                <span className="label">This Month</span>
-                <div className="value">220</div>
+                <span className="label">Last 30 Days</span>
+                <div className="value">{monthAppointmentsCount}</div>
               </div>
             </div>
             <div className="progress-wrapper">
@@ -452,20 +506,20 @@ export default function ReceptionistDashboard() {
 
           <div className="bottom-box">
             <div className="box-header">
-              <h3>Discharge Patient</h3>
+              <h3>Patient Check-Ins</h3>
             </div>
             <div className="box-stats">
               <div>
-                <span className="label">Today</span>
-                <div className="value">6</div>
+                <span className="label">Arrived Today</span>
+                <div className="value">{arrivedTodayCount}</div>
               </div>
               <div>
-                <span className="label">This Week</span>
-                <div className="value">62</div>
+                <span className="label">Total Arrived</span>
+                <div className="value">{totalArrivedCount}</div>
               </div>
               <div>
-                <span className="label">This Month</span>
-                <div className="value">120</div>
+                <span className="label">Upcoming</span>
+                <div className="value">{upcomingAppointments.length}</div>
               </div>
             </div>
             <div className="progress-wrapper">
@@ -474,16 +528,19 @@ export default function ReceptionistDashboard() {
           </div>
         </div>
 
-        {/* Room Status */}
+        {/* Appointment Completion Rate */}
         <div className="room-status bottom-box">
-          <h3>Room Status</h3>
+          <h3>Check-In Ratio</h3>
           <div className="donut-chart-container">
             <Doughnut
               data={{
-                labels: ["Occupied", "Available"],
+                labels: ["Arrived", "Pending"],
                 datasets: [
                   {
-                    data: [60, 40],
+                    data:
+                      appointments.length > 0
+                        ? [totalArrivedCount, totalPendingCount]
+                        : [0, 1],
                     backgroundColor: ["#ff8b7a", "#e0e0e0"],
                     borderWidth: 0,
                   },
@@ -495,36 +552,45 @@ export default function ReceptionistDashboard() {
                 maintainAspectRatio: false,
               }}
             />
-            <div className="donut-center-text">60%</div>
+            <div className="donut-center-text">{arrivedPercentage}%</div>
           </div>
           <div className="legend">
             <div className="legend-item">
               <span className="dot occupied" />
-              Occupied
+              Arrived ({totalArrivedCount})
             </div>
             <div className="legend-item">
               <span className="dot available" />
-              Available
+              Pending ({totalPendingCount})
             </div>
           </div>
         </div>
 
-        {/* Today's Operation */}
+        {/* Next Scheduled Appointment */}
         <div className="operation-box bottom-box">
-          <h3>Today's Operation</h3>
+          <h3>Next Scheduled Visit</h3>
           <div className="op-card-content">
             <div className="op-icon-container">
               <FontAwesomeIcon icon={faHouseMedical} />
             </div>
-            <div className="op-details">
-              <div className="op-name">John Doe</div>
-              <div className="op-row">
-                Surgery Type: <b>Appendectomy</b>
+            {nextScheduled ? (
+              <div className="op-details">
+                <div className="op-name">{nextScheduled.patient?.name || "Patient"}</div>
+                <div className="op-row">
+                  Department: <b>{nextScheduled.doctor?.department || "General"}</b>
+                </div>
+                <div className="op-row">Assigned Doctor: {nextScheduled.doctor?.name || "-"}</div>
+                <div className="op-row">
+                  Date: {nextScheduled.appointmentDate === todayStr ? "Today" : dateFormatter(nextScheduled.appointmentDate)}
+                </div>
+                <div className="op-row">Scheduled Time: {nextScheduled.appointmentTime}</div>
               </div>
-              <div className="op-row">Assigned Doctor: Dr. Smith</div>
-              <div className="op-row">Operation Room: OR 1</div>
-              <div className="op-row">Scheduled Time: 09:00 AM</div>
-            </div>
+            ) : (
+              <div className="op-details">
+                <div className="op-name">No Upcoming Visits</div>
+                <div className="op-row">Schedule a new appointment to see it here.</div>
+              </div>
+            )}
           </div>
         </div>
       </div>
