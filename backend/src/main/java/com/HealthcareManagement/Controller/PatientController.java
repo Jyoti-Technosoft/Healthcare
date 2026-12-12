@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 @RestController
-@CrossOrigin(origins = "http://localhost:3000", methods = {RequestMethod.OPTIONS, RequestMethod.GET, RequestMethod.POST}, allowCredentials = "true")
+@CrossOrigin(origins = "http://localhost:3001", methods = {RequestMethod.OPTIONS, RequestMethod.GET, RequestMethod.POST}, allowCredentials = "true")
 @RequestMapping("/patient")
 @Api(value = "Patient Controller", tags = "Patient Controller", description = "APIs for patient-related operations")
 
@@ -35,7 +35,7 @@ public class PatientController {
 
     @GetMapping("/auth/new/allAppointments/{patientId}")
     @PreAuthorize("hasAnyAuthority('Patient','Doctor','Receptionist','Admin','SuperAdmin')")
-    @CrossOrigin(origins = "http://localhost:3000")
+    @CrossOrigin(origins = "http://localhost:3001")
     public ResponseEntity<List> getAllAppointments(@PathVariable Long patientId) {
         // Check if the doctor with the specified ID exists
         Optional<Patient> patient = patientRepository.findById(patientId);

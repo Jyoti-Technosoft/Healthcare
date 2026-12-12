@@ -26,7 +26,7 @@ import java.util.*;
 
 
 @RestController
-@CrossOrigin(origins = "http://localhost:3000", methods = {RequestMethod.OPTIONS, RequestMethod.GET, RequestMethod.POST}, allowCredentials = "true")
+@CrossOrigin(origins = "http://localhost:3001", methods = {RequestMethod.OPTIONS, RequestMethod.GET, RequestMethod.POST}, allowCredentials = "true")
 @RequestMapping("/superAdmin")
 @Api(value = "Super Admin Controller", tags = "Super Admin Controller", description = "APIs for super-admin-related operations")
 public class SuperAdminController {
@@ -65,7 +65,7 @@ public class SuperAdminController {
     @PostMapping(value="/auth/registerUsers")
     @PreAuthorize("hasAnyAuthority('SuperAdmin', 'Admin', 'Receptionist')")
     @ApiOperation(value = "Register a new user", notes = "Registers a new user with the provided details.")
-    @CrossOrigin(origins = "http://localhost:3000")
+    @CrossOrigin(origins = "http://localhost:3001")
     public ResponseEntity<String> register(@RequestBody UserDTO userDTO){
         try{
             return superAdminService.registration(userDTO);
@@ -186,7 +186,7 @@ public class SuperAdminController {
 
     @PostMapping("/auth/registerPatient")
     @PreAuthorize("hasAnyAuthority('SuperAdmin', 'Admin', 'Receptionist')")
-    @CrossOrigin(origins = "http://localhost:3000")
+    @CrossOrigin(origins = "http://localhost:3001")
     public ResponseEntity<String> registerPatient(@RequestBody PatientDTO patientDTO){
         try{
             return superAdminService.registerPatient(patientDTO);

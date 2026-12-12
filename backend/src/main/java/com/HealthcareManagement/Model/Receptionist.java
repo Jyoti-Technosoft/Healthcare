@@ -1,6 +1,5 @@
 package com.HealthcareManagement.Model;
 
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 
 @Entity
@@ -23,7 +22,6 @@ public class Receptionist {
 
     @OneToOne
     @JoinColumn(name = "user_id")
-    @JsonManagedReference
     private User user;
 
 

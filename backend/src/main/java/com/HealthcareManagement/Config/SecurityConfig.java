@@ -45,7 +45,7 @@ public class SecurityConfig implements WebMvcConfigurer {
     @Autowired
     private UserDetailsService userDetailsService;
 
-    @Value("${spring.web.cors.allowed-origins:http://localhost:3000}")
+    @Value("${spring.web.cors.allowed-origins:http://localhost:3001}")
     private String allowedOrigins;
 
     @Bean

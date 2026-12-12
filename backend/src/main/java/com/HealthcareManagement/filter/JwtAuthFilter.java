@@ -36,9 +36,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             token = authHeader.substring(7);
             email = jwtService.extractUsername(token);
         }
-        else {
-            System.out.println("Unauthorized Access");
-        }
 
         if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             UserDetails userDetails = adminService.loadUserByUsername(email);

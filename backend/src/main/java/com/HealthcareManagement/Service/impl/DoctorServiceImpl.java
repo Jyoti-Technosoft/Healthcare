@@ -139,28 +139,12 @@ public class DoctorServiceImpl implements DoctorService {
 
     @Override
     public List<HealthReport> getAllHealthreport() {
-        List<HealthReport> healthReports = healthReportRepository.findAll(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "id"));
-        if (!healthReports.isEmpty()) {
-            // Iterate through each health report and fetch prescriptions for each one
-            for (HealthReport healthReport : healthReports) {
-                List<Medication> prescriptions = medicationRepository.findByHealthReportId(healthReport.getId());
-                healthReport.setPrescriptions(prescriptions);
-            }
-        }
-        return healthReports;
+        return healthReportRepository.findAllWithDetails();
     }
 
     @Override
     public List<HealthReport> getHealthreport(Long appointmentId) {
-        List<HealthReport> healthReports = healthReportRepository.findByAppointmentId(appointmentId);
-        if (!healthReports.isEmpty()) {
-            // Iterate through each health report and fetch prescriptions for each one
-            for (HealthReport healthReport : healthReports) {
-                List<Medication> prescriptions = medicationRepository.findByHealthReportId(healthReport.getId());
-                healthReport.setPrescriptions(prescriptions);
-            }
-        }
-        return healthReports;
+        return healthReportRepository.findByAppointmentId(appointmentId);
     }
 
     @Override

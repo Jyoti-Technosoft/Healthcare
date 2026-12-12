@@ -1,6 +1,5 @@
 package com.HealthcareManagement.Model;
 
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.Builder;
 import org.springframework.web.multipart.MultipartFile;
@@ -37,7 +36,6 @@ public class Doctor {
 
     @OneToOne
     @JoinColumn(name = "user_id")
-    @JsonManagedReference
     private User user;
 
     public Doctor(){

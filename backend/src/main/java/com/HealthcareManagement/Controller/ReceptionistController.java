@@ -17,7 +17,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @RestController
-@CrossOrigin(origins = "http://localhost:3000", methods = {RequestMethod.OPTIONS, RequestMethod.GET, RequestMethod.POST}, allowCredentials = "true")
+@CrossOrigin(origins = "http://localhost:3001", methods = {RequestMethod.OPTIONS, RequestMethod.GET, RequestMethod.POST}, allowCredentials = "true")
 @RequestMapping("/receptionist")
 @Api(value = "Receptionist Controller", tags = "Receptionist Controller", description = "APIs for Receptionist-related operations")
 public class ReceptionistController {
@@ -92,28 +92,29 @@ public class ReceptionistController {
 
         LocalDate appointmentDate = LocalDate.parse(date);
 
+        // Fetch all booked time ranges for this doctor & date in a single query
+        List<String> bookedTimes = appointmentRepository.findAppointmentTimesByDoctorIdAndDate(doctorId, date);
+
         // Initialize a map to store available slots for each hour
         TreeMap<String, Integer> availableSlotsMap = new TreeMap<>();
 
-        // Iterate through each hour of the day from 0:00 to 23:00 (24-hour format)
+        // Iterate through each hour of the day from 09:00 to 16:00
         for (int hour = 9; hour < 17; hour++) {
-            // Define the start and end times for the current hour slot
             LocalTime startTime = LocalTime.of(hour, 0);
-            LocalTime endTime = LocalTime.of(hour + 1, 0); // Assuming appointments are for the entire hour
+            LocalTime endTime = LocalTime.of(hour + 1, 0);
 
-            // Format the start and end times as time range string "HH:mm - HH:mm"
             String startTimeString = startTime.toString();
             String endTimeString = endTime.toString();
             String timeRange = startTimeString + " to " + endTimeString;
 
-            // Count appointments within the hour
-            int totalAppointmentsWithinHour = appointmentRepository.countAppointmentsByDoctorIdAndDateTimeRange(
-                    doctorId, date, startTimeString, endTimeString);
+            int totalAppointmentsWithinHour = 0;
+            for (String time : bookedTimes) {
+                if (time != null && time.compareTo(startTimeString) >= 0 && time.compareTo(endTimeString) <= 0) {
+                    totalAppointmentsWithinHour++;
+                }
+            }
 
-            // Calculate available slots
             int remainingSlots = 20 - totalAppointmentsWithinHour;
-
-            // Store available slots for this hour range
             availableSlotsMap.put(timeRange, remainingSlots);
         }
 
@@ -194,7 +195,7 @@ public class ReceptionistController {
     @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin')")
     public List<DoctorLeave> getAllDoctorsLeaveRequest(){
         try{
-            return doctorLeaveRepository.findAll();
+            return doctorLeaveRepository.findAllWithDetails();
         }catch(Exception e){
             e.printStackTrace();
             throw e;

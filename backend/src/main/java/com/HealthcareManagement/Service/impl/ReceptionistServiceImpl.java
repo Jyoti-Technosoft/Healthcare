@@ -275,7 +275,7 @@ public class ReceptionistServiceImpl implements ReceptionistService {
 
     @Override
     public List<Patient> getAllPatients() {
-        return patientRepository.findAll(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "id"));
+        return patientRepository.findAllWithDetails();
     }
 
     @Override
@@ -285,7 +285,7 @@ public class ReceptionistServiceImpl implements ReceptionistService {
 
     @Override
     public List<Appointment> getAllAppointments() {
-        return appointmentRepository.findAll(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "id"));
+        return appointmentRepository.findAllWithDetails();
     }
 
     @Override

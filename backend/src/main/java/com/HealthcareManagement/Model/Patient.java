@@ -1,6 +1,5 @@
 package com.HealthcareManagement.Model;
 
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
@@ -41,7 +40,6 @@ public class Patient {
 
     @OneToOne
     @JoinColumn(name = "user_id")
-    @JsonManagedReference
     private User user;
 
     public Long getId() {

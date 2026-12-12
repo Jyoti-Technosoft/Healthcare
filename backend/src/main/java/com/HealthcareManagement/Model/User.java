@@ -1,12 +1,9 @@
 package com.HealthcareManagement.Model;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
-import java.util.HashSet;
-import java.util.Set;
 
 @Entity
 @Table(name = "`User`")
@@ -53,18 +50,6 @@ public class User {
         this.otpExpirationTime = otpExpirationTime;
     }
 
-    @OneToOne(mappedBy = "user")
-    @JsonBackReference
-    private Receptionist receptionist;
-
-    @OneToOne(mappedBy = "user")
-    @JsonBackReference
-    private Patient patient;
-
-    @OneToOne(mappedBy = "user")
-    @JsonBackReference
-    private Doctor doctor;
-
     @Column(name = "created_time")
     private LocalDateTime createdTime;
 
@@ -101,30 +86,6 @@ public class User {
 
     public void setRole(String role) {
         this.role = role;
-    }
-
-    public Receptionist getReceptionist() {
-        return receptionist;
-    }
-
-    public void setReceptionist(Receptionist receptionist) {
-        this.receptionist = receptionist;
-    }
-
-    public Patient getPatient() {
-        return patient;
-    }
-
-    public void setPatient(Patient patient) {
-        this.patient = patient;
-    }
-
-    public Doctor getDoctor() {
-        return doctor;
-    }
-
-    public void setDoctor(Doctor doctor) {
-        this.doctor = doctor;
     }
 
     public LocalDateTime getCreatedTime() {
