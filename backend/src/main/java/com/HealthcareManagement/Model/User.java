@@ -17,6 +17,9 @@ public class User {
     private String password;
     private String role;
 
+    @Column(name = "enabled")
+    private Boolean enabled = true;
+
     @Column(name = "otp")
     private String otp;
 
@@ -86,6 +89,14 @@ public class User {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public Boolean getEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(Boolean enabled) {
+        this.enabled = enabled;
     }
 
     public LocalDateTime getCreatedTime() {

@@ -86,6 +86,29 @@ export default function DoctorDashboard() {
   };
 
 
+  const isDoctorAvailableToday = (doc) => {
+    if (doc.status) return doc.status.toLowerCase() === "available";
+    if (!doc.visitingDays) return true;
+    const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const todayIdx = new Date().getDay();
+    const todayName = dayNames[todayIdx];
+    const parts = doc.visitingDays.split(",");
+    for (const part of parts) {
+      const trimmed = part.trim();
+      if (trimmed.includes("-")) {
+        const [startStr, endStr] = trimmed.split("-").map((s) => s.trim());
+        const startIdx = dayNames.findIndex((d) => d.toLowerCase() === startStr.toLowerCase());
+        const endIdx = dayNames.findIndex((d) => d.toLowerCase() === endStr.toLowerCase());
+        if (startIdx !== -1 && endIdx !== -1 && todayIdx >= startIdx && todayIdx <= endIdx) {
+          return true;
+        }
+      } else if (trimmed.toLowerCase() === todayName.toLowerCase()) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   // RENDER
 
   return (
@@ -186,15 +209,16 @@ export default function DoctorDashboard() {
                       <td>{doc.specialities || "-"}</td>
 
                       <td>
-                        <span
-                          className={`status ${
-                            doc.status?.toLowerCase() === "available"
-                              ? "arrived"
-                              : "canceled"
-                          }`}
-                        >
-                          {doc.status || "Unavailable"}
-                        </span>
+                        {(() => {
+                          const available = isDoctorAvailableToday(doc);
+                          return (
+                            <span
+                              className={`status ${available ? "arrived" : "canceled"}`}
+                            >
+                              {available ? "Available" : "Off Duty"}
+                            </span>
+                          );
+                        })()}
                       </td>
 
                       <td>{doc.consultationCharge || "-"}</td>

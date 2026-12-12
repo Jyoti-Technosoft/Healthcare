@@ -2,6 +2,7 @@ package com.HealthcareManagement.Service.impl;
 
 import com.HealthcareManagement.Model.*;
 import com.HealthcareManagement.Repository.*;
+import com.HealthcareManagement.Service.AccessControlService;
 import com.HealthcareManagement.Service.DoctorService;
 import com.HealthcareManagement.Service.ImageUtils;
 import jakarta.persistence.EntityNotFoundException;
@@ -44,6 +45,9 @@ public class DoctorServiceImpl implements DoctorService {
     DoctorLeaveRepository doctorLeaveRepository;
 
     @Autowired
+    AccessControlService accessControlService;
+
+    @Autowired
     private PasswordEncoder encoder;
     @Autowired
     private JavaMailSender javaMailSender;
@@ -72,6 +76,7 @@ public class DoctorServiceImpl implements DoctorService {
 
                 // Retrieve the associated User entity
                 User user = existingDoctor.getUser();
+                accessControlService.assertSelfOrAdmin(user.getId());
 
                 // Check if the current password matches
                 if (encoder.matches(userDTO.getCurrentPassword(), user.getPassword())) {
@@ -139,12 +144,19 @@ public class DoctorServiceImpl implements DoctorService {
 
     @Override
     public List<HealthReport> getAllHealthreport() {
+        if (!accessControlService.hasAnyRole("SuperAdmin", "Admin", "Doctor", "Receptionist")) {
+            return healthReportRepository.findByPatientUserId(accessControlService.getCurrentUserId());
+        }
         return healthReportRepository.findAllWithDetails();
     }
 
     @Override
     public List<HealthReport> getHealthreport(Long appointmentId) {
-        return healthReportRepository.findByAppointmentId(appointmentId);
+        List<HealthReport> reports = healthReportRepository.findByAppointmentId(appointmentId);
+        if (!reports.isEmpty()) {
+            accessControlService.assertAppointmentAccess(reports.get(0).getAppointment());
+        }
+        return reports;
     }
 
     @Override
@@ -156,6 +168,9 @@ public class DoctorServiceImpl implements DoctorService {
             Optional<Doctor> existingDoctor = doctorRepository.findById(doctorId);
             if (existingDoctor.isPresent()) {
                 Doctor existingDocId = existingDoctor.get();
+                if (existingDocId.getUser() != null) {
+                    accessControlService.assertSelfOrAdmin(existingDocId.getUser().getId());
+                }
                 DoctorLeave doctorLeave = convertToDoctorLeaveRequest(userDTO, existingDocId, loggedInUserId);
 
                 String fromTime, toTime;

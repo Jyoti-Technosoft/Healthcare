@@ -18,6 +18,7 @@ import AddDoctorLeaves from "../../Doctor/AddDoctorLeaves";
 import PatientProfile from "../../Patient/PatientProfile";
 import PatientAppointments from "../../Patient/PatientAppointments";
 import HealthCalculator from "../../Patient/HealthCalculator";
+import AdminProfile from "../../Admin/AdminProfile";
 
 export const renderSidebarComponent = (activeTab) => {
   
@@ -56,6 +57,8 @@ export const renderSidebarComponent = (activeTab) => {
       return <PatientAppointments />;
     case "healthCalculator":
       return <HealthCalculator />;
+    case "adminProfile":
+      return <AdminProfile />;
     default:
       return <MainDashboard />;
   }

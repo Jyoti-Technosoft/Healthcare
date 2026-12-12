@@ -3,8 +3,12 @@ package com.HealthcareManagement.Controller;
 
 import com.HealthcareManagement.Model.*;
 import com.HealthcareManagement.Repository.AdminRepository;
+import com.HealthcareManagement.Repository.AppointmentRepository;
 import com.HealthcareManagement.Repository.DoctorRepository;
+import com.HealthcareManagement.Repository.HealthReportRepository;
+import com.HealthcareManagement.Repository.PatientRepository;
 import com.HealthcareManagement.Repository.UserRepository;
+import com.HealthcareManagement.Service.AccessControlService;
 import com.HealthcareManagement.Service.EmailService;
 import com.HealthcareManagement.Service.StorageService;
 import com.HealthcareManagement.Service.impl.*;
@@ -61,6 +65,18 @@ public class SuperAdminController {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private AppointmentRepository appointmentRepository;
+
+    @Autowired
+    private PatientRepository patientRepository;
+
+    @Autowired
+    private HealthReportRepository healthReportRepository;
+
+    @Autowired
+    private AccessControlService accessControlService;
 
     @Autowired
     private UserServiceImpl userService;
@@ -131,6 +147,7 @@ public class SuperAdminController {
     @GetMapping("/getAdmin/{userId}")
     @PreAuthorize("hasAnyAuthority('SuperAdmin','Admin')")
     public ResponseEntity<?> getAdmin(@PathVariable Long userId) {
+        accessControlService.assertSelfOrAdmin(userId);
         Optional<Admin> adminOptional = adminRepository.findByUserId(userId);
         if (adminOptional.isPresent()) {
             return ResponseEntity.ok(adminOptional.get());
@@ -148,39 +165,171 @@ public class SuperAdminController {
     }
 
     @GetMapping("/getReceptionist/{userId}")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin')")
     public ResponseEntity<?> getReceptionist(@PathVariable Long userId) {
-        try {
-            Receptionist receptionist = receptionistService.getReceptionistByUserId(userId);
-            if (receptionist != null) {
-                return new ResponseEntity<>(receptionist, HttpStatus.OK);
-            } else{
-                return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
+        accessControlService.assertSelfOrAdmin(userId);
+        Receptionist receptionist = receptionistService.getReceptionistByUserId(userId);
+        if (receptionist != null) {
+            return new ResponseEntity<>(receptionist, HttpStatus.OK);
         }
+        return new ResponseEntity<>(HttpStatus.NOT_FOUND);
     }
+
     @GetMapping("/getPatient/{userId}")
     @PreAuthorize("hasAnyAuthority('SuperAdmin','Admin','Patient','Receptionist','Doctor')")
     public ResponseEntity<?> getPatient(@PathVariable Long userId) {
-        try {
-            Patient patient = patientService.getPatientByUserId(userId);
-            if (patient != null) {
-                return new ResponseEntity<>(patient, HttpStatus.OK);
-            } else{
-                return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
+        Patient patient = patientService.getPatientByUserId(userId);
+        if (patient != null) {
+            accessControlService.assertPatientRecordAccess(patient);
+            return new ResponseEntity<>(patient, HttpStatus.OK);
         }
+        return new ResponseEntity<>(HttpStatus.NOT_FOUND);
     }
+
     @GetMapping("/auth/getUsers")
     @PreAuthorize("hasAnyAuthority('SuperAdmin', 'Admin')")
     public ResponseEntity<List<User>> getAllUsers() {
         List<User> users = userService.getAllUsers();
         return new ResponseEntity<>(users,HttpStatus.OK);
+    }
+
+    @PutMapping("/auth/users/{userId}/status")
+    @PreAuthorize("hasAnyAuthority('SuperAdmin', 'Admin')")
+    public ResponseEntity<?> updateUserStatus(@PathVariable Long userId, @RequestParam("enabled") boolean enabled) {
+        Long currentUserId = accessControlService.getCurrentUserId();
+        if (currentUserId.equals(userId) && !enabled) {
+            return ResponseEntity.badRequest().body(Map.of("message", "You cannot disable your own account"));
+        }
+        Optional<User> optionalUser = userRepository.findById(userId);
+        if (optionalUser.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "User not found"));
+        }
+        User targetUser = optionalUser.get();
+        if ("SuperAdmin".equals(targetUser.getRole())) {
+            if (!accessControlService.hasAnyRole("SuperAdmin")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("message", "Only a SuperAdmin can change another SuperAdmin's status"));
+            }
+            if (!enabled) {
+                long activeSuperAdmins = userRepository.findAll().stream()
+                        .filter(u -> "SuperAdmin".equals(u.getRole()) && !Boolean.FALSE.equals(u.getEnabled()))
+                        .count();
+                if (activeSuperAdmins <= 1) {
+                    return ResponseEntity.badRequest()
+                            .body(Map.of("message", "Cannot disable the last active SuperAdmin"));
+                }
+            }
+        }
+        targetUser.setEnabled(enabled);
+        targetUser.setUpdatedTime(LocalDateTime.now());
+        userRepository.save(targetUser);
+        return ResponseEntity.ok(Map.of("message", "User status updated", "enabled", enabled));
+    }
+
+    @GetMapping("/auth/analytics")
+    @PreAuthorize("hasAnyAuthority('SuperAdmin', 'Admin')")
+    public ResponseEntity<Map<String, Object>> getAnalytics() {
+        List<User> users = userService.getAllUsers();
+        List<Appointment> appointments = appointmentRepository.findAllWithDetails();
+        long totalDoctors = doctorRepository.count();
+        long totalPatients = patientRepository.count();
+        long totalHealthReports = healthReportRepository.count();
+
+        Map<String, Long> usersByRole = new LinkedHashMap<>();
+        for (User u : users) {
+            String role = u.getRole() != null ? u.getRole() : "Unknown";
+            usersByRole.put(role, usersByRole.getOrDefault(role, 0L) + 1);
+        }
+
+        Map<String, Long> appointmentsByStatus = new LinkedHashMap<>();
+        appointmentsByStatus.put("Arrived", 0L);
+        appointmentsByStatus.put("Pending", 0L);
+        appointmentsByStatus.put("Cancelled", 0L);
+
+        Map<String, Long> appointmentsByDepartment = new LinkedHashMap<>();
+        Map<String, Double> revenueByDepartment = new LinkedHashMap<>();
+        double totalRevenue = 0.0;
+
+        for (Appointment appt : appointments) {
+            String arrive = appt.getArrive();
+            if ("1".equals(arrive)) {
+                appointmentsByStatus.put("Arrived", appointmentsByStatus.get("Arrived") + 1);
+            } else if ("-1".equals(arrive)) {
+                appointmentsByStatus.put("Cancelled", appointmentsByStatus.get("Cancelled") + 1);
+            } else {
+                appointmentsByStatus.put("Pending", appointmentsByStatus.get("Pending") + 1);
+            }
+
+            if (!"-1".equals(arrive)) {
+                String dept = (appt.getDoctor() != null && appt.getDoctor().getDepartment() != null)
+                        ? appt.getDoctor().getDepartment()
+                        : "General";
+                appointmentsByDepartment.put(dept, appointmentsByDepartment.getOrDefault(dept, 0L) + 1);
+
+                double charge = 0.0;
+                if (appt.getConsultationCharge() != null && !"N/A".equalsIgnoreCase(appt.getConsultationCharge())) {
+                    try {
+                        charge = Double.parseDouble(appt.getConsultationCharge());
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+                totalRevenue += charge;
+                revenueByDepartment.put(dept, revenueByDepartment.getOrDefault(dept, 0.0) + charge);
+            }
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("totalUsers", users.size());
+        result.put("totalDoctors", totalDoctors);
+        result.put("totalPatients", totalPatients);
+        result.put("totalAppointments", appointments.size());
+        result.put("totalHealthReports", totalHealthReports);
+        result.put("totalRevenue", Math.round(totalRevenue * 100.0) / 100.0);
+        result.put("usersByRole", usersByRole);
+        result.put("appointmentsByStatus", appointmentsByStatus);
+        result.put("appointmentsByDepartment", appointmentsByDepartment);
+        result.put("revenueByDepartment", revenueByDepartment);
+        return ResponseEntity.ok(result);
+    }
+
+    @GetMapping("/public/queue")
+    public ResponseEntity<List<Map<String, Object>>> getPublicOpdQueue() {
+        String today = java.time.LocalDate.now().toString();
+        List<Appointment> todaysQueue = appointmentRepository.findQueueForDate(today);
+        List<Long> ids = todaysQueue.stream().map(Appointment::getId).toList();
+        Set<Long> completedIds = ids.isEmpty()
+                ? Collections.emptySet()
+                : new HashSet<>(healthReportRepository.findReportedAppointmentIds(ids));
+
+        List<Map<String, Object>> queueItems = new ArrayList<>();
+        for (Appointment appt : todaysQueue) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("token", "APT-" + appt.getId());
+            item.put("initials", toInitials(appt.getPatient() != null ? appt.getPatient().getName() : ""));
+            item.put("doctorName", appt.getDoctor() != null ? appt.getDoctor().getName() : "-");
+            item.put("department", appt.getDoctor() != null ? appt.getDoctor().getDepartment() : "General");
+            item.put("appointmentTime", appt.getAppointmentTime());
+            String status = completedIds.contains(appt.getId())
+                    ? "Completed"
+                    : ("1".equals(appt.getArrive()) ? "Arrived" : "Scheduled");
+            item.put("status", status);
+            queueItems.add(item);
+        }
+        return ResponseEntity.ok(queueItems);
+    }
+
+    private String toInitials(String fullName) {
+        if (fullName == null || fullName.trim().isEmpty()) {
+            return "P.";
+        }
+        String[] parts = fullName.trim().split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (String part : parts) {
+            if (!part.isEmpty()) {
+                sb.append(Character.toUpperCase(part.charAt(0))).append(". ");
+            }
+        }
+        return sb.toString().trim();
     }
 
     @GetMapping("/getAllDoctorsWithImages")

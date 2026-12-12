@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 // Removed DataTable import
-import { getAllUsers } from "../Api";
+import { getAllUsers, updateUserStatusApi } from "../Api";
 import { useSelector, useDispatch } from "react-redux";
 import { setActiveTab } from "../../actions/submenuActions";
 import Cookies from "js-cookie";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import "../../assets/css/Admin/UserList.css";
 
 export default function UserList() {
@@ -15,23 +17,39 @@ export default function UserList() {
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const token = Cookies.get("authToken");
+  const currentUserId = Number(Cookies.get("userId"));
   const activeTab = useSelector((state) => state.submenu.activeTab);
   const dispatch = useDispatch();
 
+  const fetchUsers = async () => {
+    try {
+      const response = await getAllUsers(token);
+      setUsers(Array.isArray(response) ? response : []);
+      setLoading(false);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const response = await getAllUsers(token);
-        setUsers(Array.isArray(response) ? response : []);
-        setLoading(false);
-      } catch (error) {
-        console.error("Error fetching users:", error);
-        setLoading(false);
-      }
-    };
-    fetchData();
+    fetchUsers();
     // eslint-disable-next-line
   }, []);
+
+  const handleToggleStatus = async (user) => {
+    const nextEnabled = user.enabled === false;
+    try {
+      await updateUserStatusApi(user.id, nextEnabled, token);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === user.id ? { ...u, enabled: nextEnabled } : u))
+      );
+      toast.success(`User ${user.email} ${nextEnabled ? "enabled" : "disabled"}`);
+    } catch (err) {
+      const msg = err?.response?.data?.message || "Failed to update user status";
+      toast.error(msg);
+    }
+  };
 
   const setMenu = (submenu) => {
     if (activeTab === "usersList") {
@@ -63,6 +81,7 @@ export default function UserList() {
 
   return (
     <div className="doctor-dashboard">
+      <ToastContainer position="top-right" autoClose={2500} />
       <div className="doctor-list-card">
         {/* HEADER */}
         <div className="d-flex align-items-center justify-content-between pb-3 mb-4 border-bottom">
@@ -121,6 +140,8 @@ export default function UserList() {
                   <th style={{ width: "120px" }}>User ID</th>
                   <th>Email Account</th>
                   <th style={{ width: "160px" }}>Access Role</th>
+                  <th style={{ width: "120px" }}>Status</th>
+                  <th style={{ width: "130px" }}>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -134,6 +155,7 @@ export default function UserList() {
                         : user.role === "Admin"
                         ? "bg-danger-subtle text-danger border-danger-subtle"
                         : "bg-success-subtle text-success border-success-subtle";
+                    const isEnabled = user.enabled !== false;
 
                     return (
                       <tr key={user.id || index}>
@@ -152,12 +174,31 @@ export default function UserList() {
                             {user.role || "-"}
                           </span>
                         </td>
+                        <td>
+                          <span className={`badge border px-2.5 py-1 rounded-pill ${isEnabled ? "bg-success-subtle text-success border-success-subtle" : "bg-secondary-subtle text-secondary border-secondary-subtle"}`}>
+                            {isEnabled ? "Active" : "Disabled"}
+                          </span>
+                        </td>
+                        <td>
+                          {user.id !== currentUserId ? (
+                            <button
+                              type="button"
+                              className={`btn btn-sm rounded-pill px-2.5 py-1 fw-semibold ${isEnabled ? "btn-outline-danger" : "btn-outline-success"}`}
+                              style={{ fontSize: "11px" }}
+                              onClick={() => handleToggleStatus(user)}
+                            >
+                              {isEnabled ? "Disable" : "Enable"}
+                            </button>
+                          ) : (
+                            <span className="text-muted small">Current</span>
+                          )}
+                        </td>
                       </tr>
                     );
                   })
                 ) : (
                   <tr>
-                    <td colSpan="4" className="text-center text-muted py-4">
+                    <td colSpan="6" className="text-center text-muted py-4">
                       No system users found matching criteria
                     </td>
                   </tr>

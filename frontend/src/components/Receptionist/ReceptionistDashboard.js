@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from "react";
 import ReactDOM from "react-dom";
 import Cookies from "js-cookie";
 import { useSelector, useDispatch } from "react-redux";
-import { getAllAppointments, getAllDoctors, getAllPatientsApi, updateAppointmentStatusApi } from "../Api";
+import { getAllAppointments, getAllDoctors, getAllPatientsApi, updateAppointmentStatusApi, recordVitalsApi } from "../Api";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { dateFormatter } from "../Validations";
@@ -19,7 +19,7 @@ ChartJS.register(ArcElement, Tooltip, Legend);
 /* -------------------------------------------------------------------------- */
 /* ROW ACTION MENU                                                            */
 /* -------------------------------------------------------------------------- */
-function RowActionsMenu({ rowId, onStatusChange }) {
+function RowActionsMenu({ row, onStatusChange, onOpenVitals }) {
   const [showMenu, setShowMenu] = useState(false);
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0 });
   const btnRef = useRef(null);
@@ -42,7 +42,7 @@ function RowActionsMenu({ rowId, onStatusChange }) {
   }, []);
 
   const handleSelect = (newStatus) => {
-    onStatusChange(rowId, newStatus);
+    onStatusChange(row.id, newStatus);
     setShowMenu(false);
   };
 
@@ -79,6 +79,17 @@ function RowActionsMenu({ rowId, onStatusChange }) {
                 </button>
               </li>
             ))}
+            <li>
+              <button
+                onClick={() => {
+                  setShowMenu(false);
+                  onOpenVitals(row);
+                }}
+                style={{ color: "#006194" }}
+              >
+                Record Vitals
+              </button>
+            </li>
           </ul>,
           document.body
         )}
@@ -96,6 +107,39 @@ export default function ReceptionistDashboard() {
 
   const [page, setPage] = useState(1);
   const rowsPerPage = 4;
+  const [vitalsTarget, setVitalsTarget] = useState(null);
+  const [vitalsForm, setVitalsForm] = useState({
+    bloodPressure: "",
+    temperature: "",
+    pulseRate: "",
+    spo2: "",
+    chiefComplaint: "",
+  });
+
+  const openVitalsModal = (row) => {
+    setVitalsTarget(row);
+    setVitalsForm({
+      bloodPressure: row.bloodPressure || "",
+      temperature: row.temperature || "",
+      pulseRate: row.pulseRate || "",
+      spo2: row.spo2 || "",
+      chiefComplaint: row.chiefComplaint || "",
+    });
+  };
+
+  const handleSaveVitals = async () => {
+    if (!vitalsTarget) return;
+    try {
+      await recordVitalsApi(vitalsTarget.id, vitalsForm, token);
+      setAppointments((prev) =>
+        prev.map((a) => (a.id === vitalsTarget.id ? { ...a, ...vitalsForm } : a))
+      );
+      toast.success(`Vitals recorded for #APT-${vitalsTarget.id}`);
+      setVitalsTarget(null);
+    } catch {
+      toast.error("Failed to record vitals");
+    }
+  };
 
   const token = Cookies.get("authToken");
   const dispatch = useDispatch();
@@ -395,8 +439,9 @@ export default function ReceptionistDashboard() {
                       </td>
                       <td style={{ textAlign: "center" }}>
                         <RowActionsMenu
-                          rowId={row.id}
+                          row={row}
                           onStatusChange={handleStatusChange}
+                          onOpenVitals={openVitalsModal}
                         />
                       </td>
                     </tr>
@@ -594,6 +639,81 @@ export default function ReceptionistDashboard() {
           </div>
         </div>
       </div>
+
+      {vitalsTarget && (
+        <div className="modal show d-block" style={{ backgroundColor: "rgba(15, 23, 42, 0.55)", zIndex: 1055 }}>
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content rounded-4 border-0 shadow">
+              <div className="modal-header text-white" style={{ backgroundColor: "#006194" }}>
+                <h5 className="modal-title fw-bold mb-0">
+                  Check-In Triage Vitals (#APT-{vitalsTarget.id})
+                </h5>
+                <button type="button" className="btn-close btn-close-white" onClick={() => setVitalsTarget(null)} />
+              </div>
+              <div className="modal-body p-4">
+                <div className="mb-3 small text-secondary">
+                  Patient: <strong className="text-dark">{vitalsTarget.patient?.name}</strong> | Doctor:{" "}
+                  <strong className="text-dark">{vitalsTarget.doctor?.name}</strong>
+                </div>
+                <div className="row g-3">
+                  <div className="col-6">
+                    <label className="form-label fw-semibold small">Blood Pressure</label>
+                    <input
+                      className="form-control"
+                      placeholder="e.g. 120/80 mmHg"
+                      value={vitalsForm.bloodPressure}
+                      onChange={(e) => setVitalsForm({ ...vitalsForm, bloodPressure: e.target.value })}
+                    />
+                  </div>
+                  <div className="col-6">
+                    <label className="form-label fw-semibold small">Temperature</label>
+                    <input
+                      className="form-control"
+                      placeholder="e.g. 98.6 F"
+                      value={vitalsForm.temperature}
+                      onChange={(e) => setVitalsForm({ ...vitalsForm, temperature: e.target.value })}
+                    />
+                  </div>
+                  <div className="col-6">
+                    <label className="form-label fw-semibold small">Pulse Rate</label>
+                    <input
+                      className="form-control"
+                      placeholder="e.g. 76 bpm"
+                      value={vitalsForm.pulseRate}
+                      onChange={(e) => setVitalsForm({ ...vitalsForm, pulseRate: e.target.value })}
+                    />
+                  </div>
+                  <div className="col-6">
+                    <label className="form-label fw-semibold small">SpO2</label>
+                    <input
+                      className="form-control"
+                      placeholder="e.g. 99%"
+                      value={vitalsForm.spo2}
+                      onChange={(e) => setVitalsForm({ ...vitalsForm, spo2: e.target.value })}
+                    />
+                  </div>
+                  <div className="col-12">
+                    <label className="form-label fw-semibold small">Chief Complaint</label>
+                    <textarea
+                      className="form-control"
+                      rows="2"
+                      placeholder="Primary symptoms reported at desk..."
+                      value={vitalsForm.chiefComplaint}
+                      onChange={(e) => setVitalsForm({ ...vitalsForm, chiefComplaint: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-outline-secondary" onClick={() => setVitalsTarget(null)}>Cancel</button>
+                <button type="button" className="btn btn-primary" style={{ backgroundColor: "#006194" }} onClick={handleSaveVitals}>
+                  Save Vitals
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

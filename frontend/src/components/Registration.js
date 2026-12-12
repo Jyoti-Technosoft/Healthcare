@@ -5,13 +5,21 @@ import {
   validateRequireEmail,
   validatePatternEmail,
   validateRequirePassword,
-  validatePatternPassword
+  validatePatternPassword,
+  validateRequireName,
+  validateRequireContact,
+  calculateAge,
 } from './Validations';
-import { handleAdminRegistration } from './AdminAuthHelper';
-import Cookies from 'js-cookie';
+import { publicRegisterPatientApi } from './Api';
+import { ToastContainer, toast } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 import '../assets/css/Global/Login.css';
 
 function Registration() {
+  const [name, setName] = useState("");
+  const [contact, setContact] = useState("");
+  const [gender, setGender] = useState("Male");
+  const [dateOfBirth, setDateOfBirth] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -21,35 +29,10 @@ function Registration() {
   const [passwordError, setPasswordError] = useState("");
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
   const [registrationError, setRegistrationError] = useState("");
-  const [selectedRole, setSelectedRole] = useState("patient");
   const [termsAccepted, setTermsAccepted] = useState(true);
   const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
-
-  // Role metadata for registration
-  const roleContexts = {
-    patient: {
-      title: "Patient Telehealth & Care",
-      desc: "Create your verified AegisHealth account to access digital prescriptions, booking, and lab charts.",
-      placeholder: "e.g. patient@gmail.com",
-    },
-    doctor: {
-      title: "Physician & Clinical Staff",
-      desc: "Register with your hospital-issued identity or verified clinician email for provider onboarding.",
-      placeholder: "e.g. dr.name@aegishealth.org",
-    },
-    receptionist: {
-      title: "Front Desk & Administration",
-      desc: "Staff onboarding portal for patient scheduling, triage handling, and reception access.",
-      placeholder: "e.g. staff@aegishealth.org",
-    },
-    superadmin: {
-      title: "Enterprise Governance",
-      desc: "Authorized institution administrators overseeing department access and clinical controls.",
-      placeholder: "e.g. admin@aegishealth.org",
-    },
-  };
 
   async function register(event) {
     if (event) event.preventDefault();
@@ -57,6 +40,17 @@ function Registration() {
     setPasswordError("");
     setConfirmPasswordError("");
     setRegistrationError("");
+
+    const nameErr = validateRequireName(name);
+    if (nameErr) {
+      setRegistrationError(nameErr);
+      return;
+    }
+    const contactErr = validateRequireContact(contact);
+    if (contactErr) {
+      setRegistrationError(contactErr);
+      return;
+    }
 
     const emailRequireValidation = validateRequireEmail(email);
     const emailPatternValidation = validatePatternEmail(email);
@@ -91,10 +85,20 @@ function Registration() {
 
     try {
       setLoading(true);
-      const token = Cookies.get('authToken');
-      await handleAdminRegistration(email, password, navigate, setRegistrationError, token);
+      await publicRegisterPatientApi({
+        name,
+        contact,
+        gender,
+        dateOfBirth,
+        age: dateOfBirth ? String(calculateAge(dateOfBirth)) : "",
+        email,
+        password,
+      });
+      toast.success("Account created! Redirecting to login...");
+      setTimeout(() => navigate("/login"), 1200);
     } catch (err) {
-      setRegistrationError("Registration encountered an error. Please try again.");
+      const msg = err?.response?.data?.message || "Registration encountered an error. Please try again.";
+      setRegistrationError(msg);
     } finally {
       setLoading(false);
     }
@@ -103,6 +107,7 @@ function Registration() {
   return (
     <>
       <Header />
+      <ToastContainer position="top-right" autoClose={2500} />
       <div className="aegis-auth-page">
         {/* Unified Split-Card Authentication Shell */}
         <div className="aegis-auth-card">
@@ -221,61 +226,26 @@ function Registration() {
           {/* ================= RIGHT COLUMN: Interactive Registration Form ================= */}
           <section className="aegis-auth-right">
             <div>
-              {/* Role Navigation Selector Tabs */}
-              <div className="d-flex align-items-center justify-content-between mb-2">
+              {/* Patient Self-Registration Notice */}
+              <div className="d-flex align-items-center justify-content-between mb-3">
                 <span className="text-secondary fw-bold text-uppercase" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
-                  Registration Target Role
+                  Patient Portal Onboarding
                 </span>
                 <span
-                  className="badge px-2 py-1"
+                  className="badge px-2.5 py-1"
                   style={{ backgroundColor: "#eff4ff", color: "#006194", border: "1px solid #dce9ff", fontSize: "11px" }}
                 >
-                  {roleContexts[selectedRole].title}
+                  Patient Account
                 </span>
-              </div>
-
-              <div className="aegis-role-grid" role="tablist">
-                <button
-                  type="button"
-                  className={`aegis-role-btn ${selectedRole === "patient" ? "active" : ""}`}
-                  onClick={() => setSelectedRole("patient")}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>personal_injury</span>
-                  <span>Patient</span>
-                </button>
-                <button
-                  type="button"
-                  className={`aegis-role-btn ${selectedRole === "doctor" ? "active" : ""}`}
-                  onClick={() => setSelectedRole("doctor")}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>stethoscope</span>
-                  <span>Doctor / MD</span>
-                </button>
-                <button
-                  type="button"
-                  className={`aegis-role-btn ${selectedRole === "receptionist" ? "active" : ""}`}
-                  onClick={() => setSelectedRole("receptionist")}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>support_agent</span>
-                  <span>Reception</span>
-                </button>
-                <button
-                  type="button"
-                  className={`aegis-role-btn ${selectedRole === "superadmin" ? "active" : ""}`}
-                  onClick={() => setSelectedRole("superadmin")}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>security</span>
-                  <span>SuperAdmin</span>
-                </button>
               </div>
 
               {/* Form Header */}
-              <div className="mb-4">
+              <div className="mb-3">
                 <h2 className="fw-bold text-dark mb-1" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "22px" }}>
-                  Create New Account
+                  Create Patient Account
                 </h2>
                 <p className="text-secondary mb-0" style={{ fontSize: "13px" }}>
-                  {roleContexts[selectedRole].desc}
+                  Register to book appointments, track prescriptions, and download clinical reports. (Staff accounts are provisioned by Administrators.)
                 </p>
               </div>
 
@@ -287,6 +257,59 @@ function Registration() {
               )}
 
               <form onSubmit={register} className="d-flex flex-column gap-3">
+                <div className="row g-2">
+                  <div className="col-md-6">
+                    <label className="form-label fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>
+                      Full Name
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="e.g. Riya Deshmukh"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="col-md-6">
+                    <label className="form-label fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>
+                      Contact Number
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="e.g. 9820400001"
+                      value={contact}
+                      onChange={(e) => setContact(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="row g-2">
+                  <div className="col-md-6">
+                    <label className="form-label fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>
+                      Gender
+                    </label>
+                    <select className="form-select" value={gender} onChange={(e) => setGender(e.target.value)}>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div className="col-md-6">
+                    <label className="form-label fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>
+                      Date of Birth
+                    </label>
+                    <input
+                      type="date"
+                      className="form-control"
+                      value={dateOfBirth}
+                      onChange={(e) => setDateOfBirth(e.target.value)}
+                    />
+                  </div>
+                </div>
+
                 {/* Email Address */}
                 <div>
                   <label className="form-label fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>
@@ -298,7 +321,7 @@ function Registration() {
                       id="email"
                       type="email"
                       className={`form-control ${emailError ? "is-invalid" : ""}`}
-                      placeholder={roleContexts[selectedRole].placeholder}
+                      placeholder="e.g. patient@gmail.com"
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value);

@@ -105,12 +105,10 @@ export async function updateReceptionistProfileApi(userId, email, currentPasswor
     return response.data;
 }
 
-export async function updatePatientProfileApi(patientId, email, currentPassword, password, name, contact, gender, dateOfBirth, address, age, weight, height, navigate) {
+export async function updatePatientProfileApi(
+    patientId, email, currentPassword, password, name, contact, gender, dateOfBirth, address, age, weight, height, extraFields = {}
+) {
     const activeToken = Cookies.get('authToken');
-    if (!activeToken && navigate) {
-        navigate('/login');
-        return;
-    }
     const userData = {
         email,
         currentPassword,
@@ -123,6 +121,9 @@ export async function updatePatientProfileApi(patientId, email, currentPassword,
         age,
         weight,
         height,
+        bloodGroup: extraFields.bloodGroup,
+        allergies: extraFields.allergies,
+        chronicConditions: extraFields.chronicConditions,
     };
 
     const response = await apiClient.put(`/patient/auth/updatePatientProfile/${patientId}`, userData, {
@@ -495,5 +496,81 @@ export async function changePassword(emailId, newPassword) {
     } catch (error) {
         throw error;
     }
+}
+
+export async function publicRegisterPatientApi(userData) {
+    const response = await apiClient.post('/auth/registerPatient', userData);
+    return response.data;
+}
+
+export async function cancelAppointmentApi(appointmentId, token) {
+    const response = await apiClient.put(`/patient/auth/cancelAppointment/${appointmentId}`, null, {
+        headers: authHeaders(token),
+    });
+    return response.data;
+}
+
+export async function rescheduleAppointmentApi(appointmentId, appointmentDate, appointmentTime, token) {
+    const response = await apiClient.put(`/patient/auth/rescheduleAppointment/${appointmentId}`, {
+        appointmentDate,
+        appointmentTime,
+    }, {
+        headers: authHeaders(token),
+    });
+    return response.data;
+}
+
+export async function recordVitalsApi(appointmentId, vitals, token) {
+    const response = await apiClient.put(`/receptionist/auth/recordVitals/${appointmentId}`, vitals, {
+        headers: authHeaders(token),
+    });
+    return response.data;
+}
+
+function triggerBlobDownload(blobData, filename) {
+    const url = window.URL.createObjectURL(new Blob([blobData], { type: 'application/pdf' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+}
+
+export async function downloadHealthReportPdfApi(appointmentId, token) {
+    const response = await apiClient.get(`/doctor/auth/healthReport/${appointmentId}/pdf`, {
+        headers: authHeaders(token),
+        responseType: 'blob',
+    });
+    triggerBlobDownload(response.data, `AegisHealth-Prescription-APT-${appointmentId}.pdf`);
+}
+
+export async function downloadAppointmentReceiptApi(appointmentId, token) {
+    const response = await apiClient.get(`/patient/auth/appointment/${appointmentId}/receipt`, {
+        headers: authHeaders(token),
+        responseType: 'blob',
+    });
+    triggerBlobDownload(response.data, `AegisHealth-Receipt-APT-${appointmentId}.pdf`);
+}
+
+export async function updateUserStatusApi(userId, enabled, token) {
+    const response = await apiClient.put(`/superAdmin/auth/users/${userId}/status`, null, {
+        params: { enabled },
+        headers: authHeaders(token),
+    });
+    return response.data;
+}
+
+export async function getAdminAnalyticsApi(token) {
+    const response = await apiClient.get('/superAdmin/auth/analytics', {
+        headers: authHeaders(token),
+    });
+    return response.data;
+}
+
+export async function getPublicOpdQueueApi() {
+    const response = await apiClient.get('/superAdmin/public/queue');
+    return response.data;
 }
 

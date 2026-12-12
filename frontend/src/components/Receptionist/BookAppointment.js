@@ -5,6 +5,7 @@ import { useDispatch } from "react-redux";
 import "react-toastify/dist/ReactToastify.css";
 import {
   getSearchPatientsApi,
+  getPatientApi,
   getDoctorsApi,
   getAvailableSlots,
   bookAppointmentApi,
@@ -31,6 +32,9 @@ export default function BookAppointment() {
   const [doctorSelected, setDoctorSelected] = useState(false);
 
   const authToken = Cookies.get("authToken");
+  const userRole = Cookies.get("role");
+  const userId = Cookies.get("userId");
+  const isPatientUser = userRole === "Patient";
   const dispatch = useDispatch();
 
   // --- SEARCH & PATIENT ---
@@ -152,10 +156,13 @@ export default function BookAppointment() {
       setConsultationCharge("");
       setDoctorSelected(false);
       setSelectedDepartment("");
-      setClickedPatient(null);
+      if (!isPatientUser) {
+        setClickedPatient(null);
+      }
       setSearchQuery("");
-    } catch {
-      toast.error("Failed to schedule appointment");
+    } catch (err) {
+      const msg = err?.response?.data || "Failed to schedule appointment";
+      toast.error(typeof msg === "string" ? msg : "Failed to schedule appointment");
     }
   };
 
@@ -167,6 +174,20 @@ export default function BookAppointment() {
     })();
   }, []);
 
+  useEffect(() => {
+    if (!isPatientUser || !userId || !authToken) return;
+    (async () => {
+      try {
+        const patient = await getPatientApi(userId, authToken);
+        if (patient) {
+          setClickedPatient(patient);
+        }
+      } catch (err) {
+        console.error("Failed to load patient profile:", err);
+      }
+    })();
+  }, [isPatientUser, userId, authToken]);
+
   return (
     <div className="background_part">
       <div className="register-card">
@@ -177,7 +198,7 @@ export default function BookAppointment() {
               type="button"
               className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1 rounded-circle p-2 shadow-sm"
               style={{ width: "38px", height: "38px", justifyContent: "center" }}
-              onClick={() => dispatch(setActiveTab("showAppointments"))}
+              onClick={() => dispatch(setActiveTab(isPatientUser ? "patientAppointments" : "showAppointments"))}
               title="Return to Appointments"
             >
               <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>arrow_back</span>
@@ -198,7 +219,8 @@ export default function BookAppointment() {
         </div>
 
         <div className="appointment-content">
-          {/* --- SEARCH PATIENT --- */}
+          {/* --- SEARCH PATIENT (STAFF ONLY) --- */}
+          {!isPatientUser && (
           <div className="form-grid-full mb-4">
             <label className="form-label fw-semibold text-dark d-flex align-items-center gap-1.5 mb-2">
               <span className="material-symbols-outlined text-primary" style={{ fontSize: "18px" }}>person_search</span>
@@ -277,6 +299,7 @@ export default function BookAppointment() {
               )}
             </div>
           </div>
+          )}
 
           {/* --- PATIENT DETAILS --- */}
           {clickedPatient && (
@@ -355,6 +378,7 @@ export default function BookAppointment() {
               </select>
             </div>
           </div>
+          )}
 
           {/* --- CALENDAR & SLOTS --- */}
           {doctorSelected && (

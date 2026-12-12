@@ -775,7 +775,31 @@ BEGIN
     END IF;
 
     -- ========================================================================
-    -- 8. ADVANCE HIBERNATE SEQUENCES (increment by 50 pooled optimizer safe)
+    -- 8. ENRICH SAMPLE CLINICAL VITALS & ALLERGIES (idempotent updates)
+    -- ========================================================================
+    UPDATE "User" SET enabled = TRUE WHERE enabled IS NULL;
+
+    UPDATE patient SET bloodGroup = 'O+', allergies = 'Penicillin', chronicConditions = 'Mild Anemia'
+    WHERE id = v_pat1_id AND bloodGroup IS NULL;
+
+    UPDATE patient SET bloodGroup = 'B+', allergies = 'None reported', chronicConditions = 'Lumbar Strain'
+    WHERE id = v_pat2_id AND bloodGroup IS NULL;
+
+    UPDATE patient SET bloodGroup = 'A+', allergies = 'Sulfa drugs', chronicConditions = 'Sinusitis'
+    WHERE id = v_pat3_id AND bloodGroup IS NULL;
+
+    UPDATE patient SET bloodGroup = 'AB+', allergies = 'Aspirin sensitivity', chronicConditions = 'Essential Hypertension'
+    WHERE id = v_pat4_id AND bloodGroup IS NULL;
+
+    UPDATE appointment
+    SET bloodPressure = '126/82 mmHg', temperature = '98.4 F', pulseRate = '74 bpm', spo2 = '99%',
+        chiefComplaint = 'Routine follow-up and mild fatigue'
+    WHERE appointmentDate = TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD')
+      AND arrive = '1'
+      AND bloodPressure IS NULL;
+
+    -- ========================================================================
+    -- 9. ADVANCE HIBERNATE SEQUENCES (increment by 50 pooled optimizer safe)
     -- ========================================================================
     PERFORM setval('medico.user_seq',         COALESCE((SELECT MAX(id) FROM medico."User"), 1) + 50, true);
     PERFORM setval('medico.admin_seq',        COALESCE((SELECT MAX(id) FROM medico.admin), 1) + 50, true);

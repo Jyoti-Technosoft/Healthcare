@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from "react";
 import DataTable from "react-data-table-component";
-import { getHealthreportsByAppointmentId } from "../Api";
+import { getHealthreportsByAppointmentId, downloadHealthReportPdfApi } from "../Api";
 import Cookies from "js-cookie";
 import { dateFormatter } from "../Validations";
 import PatientAppointments from "./PatientAppointments";
 import "../../assets/css/Patient/PatientHealthReport.css";
 
-const PatientHealthreport = ({ appointment, patient }) => {
+const PatientHealthreport = ({ appointment, patient, onBack }) => {
   const authToken = Cookies.get("authToken");
 
   const [healthReport, setHealthReport] = useState([]);
@@ -17,7 +17,10 @@ const PatientHealthreport = ({ appointment, patient }) => {
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
-  const setBackMenu = () => setActiveTab(false);
+  const setBackMenu = () => {
+    if (onBack) onBack();
+    else setActiveTab(false);
+  };
 
   function formatAppointmentDate(dateString) {
     return dateFormatter(dateString);
@@ -113,14 +116,25 @@ const PatientHealthreport = ({ appointment, patient }) => {
               </h2>
             </div>
           </div>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill"
-            onClick={() => window.print()}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>print</span>
-            <span>Print Report</span>
-          </button>
+          <div className="d-flex align-items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-sm btn-primary d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill"
+              style={{ backgroundColor: "#006194", borderColor: "#006194" }}
+              onClick={() => downloadHealthReportPdfApi(appointment.id, authToken)}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>download</span>
+              <span>Download PDF</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill"
+              onClick={() => window.print()}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>print</span>
+              <span>Print</span>
+            </button>
+          </div>
         </div>
 
         {/* Patient info */}

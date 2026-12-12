@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 // REMOVED: import DataTable from "react-data-table-component";
-import { getAllAppointments } from "../Api";
+import { getAllAppointments, downloadAppointmentReceiptApi } from "../Api";
 import Cookies from "js-cookie";
 import { useDispatch } from "react-redux";
 import { setActiveTab } from "../../actions/submenuActions";
@@ -127,6 +127,7 @@ export default function ShowAppointments() {
                   <th>Time</th>
                   <th>Fees</th>
                   <th>Payment Mode</th>
+                  <th>Receipt</th>
                 </tr>
               </thead>
               <tbody>
@@ -151,11 +152,22 @@ export default function ShowAppointments() {
                       <td>{convertTo12Hour(row.appointmentTime)}</td>
                       <td>{row.consultationCharge}</td>
                       <td>{row.paymentMode}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1 d-inline-flex align-items-center gap-1"
+                          onClick={() => downloadAppointmentReceiptApi(row.id, token)}
+                          title="Download Receipt PDF"
+                        >
+                          <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>receipt_long</span>
+                          <span>PDF</span>
+                        </button>
+                      </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="16" className="no-data">
+                    <td colSpan="17" className="no-data">
                       No appointments found
                     </td>
                   </tr>

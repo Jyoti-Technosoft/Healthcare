@@ -152,4 +152,11 @@ public interface AppointmentRepository extends JpaRepository<Appointment,Long> {
             "LEFT JOIN FETCH p.user LEFT JOIN FETCH p.createdBy LEFT JOIN FETCH p.updatedBy " +
             "WHERE a.doctor.id = :doctorId ORDER BY p.id DESC")
     List<Patient> getPatientsForDoctor(@Param("doctorId") Long doctorId);
+
+    @Query("SELECT a FROM Appointment a " +
+            "LEFT JOIN FETCH a.patient p " +
+            "LEFT JOIN FETCH a.doctor d " +
+            "WHERE a.appointmentDate = :appointmentDate AND (a.arrive IS NULL OR a.arrive <> '-1') " +
+            "ORDER BY a.appointmentTime ASC, a.id ASC")
+    List<Appointment> findQueueForDate(@Param("appointmentDate") String appointmentDate);
 }

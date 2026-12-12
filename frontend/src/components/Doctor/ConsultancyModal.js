@@ -155,6 +155,43 @@ const ConsultancyModal = ({
                       </div>
                     </div>
                   </div>
+
+                  {(appointment.patient.allergies || appointment.patient.bloodGroup || appointment.patient.chronicConditions ||
+                    appointment.bloodPressure || appointment.temperature || appointment.pulseRate || appointment.spo2 || appointment.chiefComplaint) && (
+                    <div className="mt-3 pt-3 border-top">
+                      <div className="d-flex flex-wrap gap-2 mb-2">
+                        {appointment.patient.bloodGroup && (
+                          <span className="badge bg-info-subtle text-info border border-info-subtle px-2.5 py-1">
+                            Blood Group: {appointment.patient.bloodGroup}
+                          </span>
+                        )}
+                        {appointment.patient.allergies && (
+                          <span className="badge bg-danger-subtle text-danger border border-danger-subtle px-2.5 py-1">
+                            Allergies: {appointment.patient.allergies}
+                          </span>
+                        )}
+                        {appointment.patient.chronicConditions && (
+                          <span className="badge bg-warning-subtle text-dark border border-warning-subtle px-2.5 py-1">
+                            Conditions: {appointment.patient.chronicConditions}
+                          </span>
+                        )}
+                      </div>
+                      {(appointment.bloodPressure || appointment.temperature || appointment.pulseRate || appointment.spo2) && (
+                        <div className="small text-secondary">
+                          <strong>Check-In Vitals:</strong>{" "}
+                          {appointment.bloodPressure ? `BP ${appointment.bloodPressure}` : ""}{" "}
+                          {appointment.temperature ? `| Temp ${appointment.temperature}` : ""}{" "}
+                          {appointment.pulseRate ? `| Pulse ${appointment.pulseRate}` : ""}{" "}
+                          {appointment.spo2 ? `| SpO2 ${appointment.spo2}` : ""}
+                        </div>
+                      )}
+                      {appointment.chiefComplaint && (
+                        <div className="small text-dark mt-1">
+                          <strong>Chief Complaint:</strong> {appointment.chiefComplaint}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* 2. DIAGNOSIS INPUT */}

@@ -23,6 +23,9 @@ export default function PatientProfile() {
   const [address, setAddress] = useState("");
   const [weight, setWeight] = useState("");
   const [height, setHeight] = useState("");
+  const [bloodGroup, setBloodGroup] = useState("");
+  const [allergies, setAllergies] = useState("");
+  const [chronicConditions, setChronicConditions] = useState("");
   const [role, setRole] = useState("");
   const [patientId, setPatientId] = useState("");
 
@@ -59,6 +62,9 @@ export default function PatientProfile() {
         setAddress(data.address);
         setWeight(data.weight);
         setHeight(data.height);
+        setBloodGroup(data.bloodGroup || "");
+        setAllergies(data.allergies || "");
+        setChronicConditions(data.chronicConditions || "");
         setRole(data.user.role);
         setPatientId(data.id);
       } catch (error) {
@@ -112,7 +118,8 @@ export default function PatientProfile() {
         address,
         age,
         weight,
-        height
+        height,
+        { bloodGroup, allergies, chronicConditions }
       );
       toast.success("Profile updated successfully!");
       setEditMode(false);
@@ -226,6 +233,39 @@ export default function PatientProfile() {
                   readOnly={!editMode}
                   placeholder="eg. 176"
                   onChange={(e) => setHeight(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label>Blood Group</label>
+                <input
+                  className="input"
+                  value={bloodGroup}
+                  readOnly={!editMode}
+                  placeholder="eg. O+"
+                  onChange={(e) => setBloodGroup(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label>Known Allergies</label>
+                <input
+                  className="input"
+                  value={allergies}
+                  readOnly={!editMode}
+                  placeholder="eg. Penicillin, Peanuts, or None"
+                  onChange={(e) => setAllergies(e.target.value)}
+                />
+              </div>
+
+              <div className="form-full">
+                <label>Chronic Conditions</label>
+                <input
+                  className="input"
+                  value={chronicConditions}
+                  readOnly={!editMode}
+                  placeholder="eg. Hypertension, Diabetes, Asthma, or None"
+                  onChange={(e) => setChronicConditions(e.target.value)}
                 />
               </div>
 

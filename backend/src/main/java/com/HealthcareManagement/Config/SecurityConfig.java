@@ -72,6 +72,8 @@ public class SecurityConfig implements WebMvcConfigurer {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/health", "/health/", "/api/health", "/error").permitAll()
+                        .requestMatchers("/auth/registerPatient").permitAll()
+                        .requestMatchers("/superAdmin/public/**").permitAll()
                         .requestMatchers("/pdf/**").permitAll()
                         .requestMatchers("/superAdmin/loginAdmin").permitAll()
                         .requestMatchers("/superAdmin/forgotPassword/**").permitAll()

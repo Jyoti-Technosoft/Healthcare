@@ -17,6 +17,7 @@ public class UserInfoDetails implements UserDetails {
     private Long id;
     private String email;
     private String password;
+    private boolean enabled;
 
     private List<GrantedAuthority> authorities;
 
@@ -25,6 +26,7 @@ public class UserInfoDetails implements UserDetails {
         id = user.getId(); // Assign id from user object
         email = user.getEmail();
         password = user.getPassword();
+        enabled = !Boolean.FALSE.equals(user.getEnabled());
         authorities = Arrays.stream(user.getRole().split(","))
                 .map(SimpleGrantedAuthority::new)
                 .collect(Collectors.toList());
@@ -64,6 +66,6 @@ public class UserInfoDetails implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return enabled;
     }
 }

@@ -1,14 +1,27 @@
 import React, { useEffect, useState } from "react";
-import { getAllUsers } from "../Api";
+import { getAllUsers, getAdminAnalyticsApi } from "../Api";
 import Cookies from "js-cookie";
 import "../../assets/css/Admin/adminDashboard.css";
 import { useDispatch } from "react-redux";
 import { setActiveTab } from "../../actions/submenuActions";
+import { Bar } from "react-chartjs-2";
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+} from "chart.js";
+
+ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
 export default function AdminDashboard() {
   const [users, setUsers] = useState([]);
   const [receptionist, setReceptionist] = useState([]);
   const [doctor, setDoctor] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
 
   // --- PAGINATION STATE ---
   const [page, setPage] = useState(1);
@@ -24,11 +37,15 @@ export default function AdminDashboard() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const response = await getAllUsers(token);
-        const data = Array.isArray(response) ? response : [];
+        const [usersRes, analyticsRes] = await Promise.all([
+          getAllUsers(token),
+          getAdminAnalyticsApi(token).catch(() => null),
+        ]);
+        const data = Array.isArray(usersRes) ? usersRes : [];
         setUsers(data);
         setReceptionist(data.filter((u) => u.role === "Receptionist"));
         setDoctor(data.filter((u) => u.role === "Doctor"));
+        setAnalytics(analyticsRes);
       } catch (error) {
         console.error("Error fetching users:", error);
       }
@@ -92,7 +109,35 @@ export default function AdminDashboard() {
       icon: "stethoscope",
       color: "#0284c7",
     },
+    {
+      title: "Consultation Revenue",
+      value: analytics ? `₹${analytics.totalRevenue}` : "₹0",
+      badgeText: `${analytics?.totalAppointments ?? 0} Appointments`,
+      badgeClass: "text-success bg-success-subtle",
+      icon: "payments",
+      color: "#16a34a",
+    },
   ];
+
+  const deptEntries = Object.entries(analytics?.appointmentsByDepartment || {});
+  const revEntries = analytics?.revenueByDepartment || {};
+  const deptChartData = {
+    labels: deptEntries.map(([dept]) => dept),
+    datasets: [
+      {
+        label: "Appointments",
+        data: deptEntries.map(([, count]) => count),
+        backgroundColor: "#006194",
+        borderRadius: 6,
+      },
+      {
+        label: "Revenue (₹ hundreds)",
+        data: deptEntries.map(([dept]) => Math.round((revEntries[dept] || 0) / 100)),
+        backgroundColor: "#16a34a",
+        borderRadius: 6,
+      },
+    ],
+  };
 
   return (
     <div className="admin-dashboard-container">
@@ -141,6 +186,33 @@ export default function AdminDashboard() {
       </div>
 
       {/* MIDDLE GRID: AUDIT TABLE */}
+      {deptEntries.length > 0 && (
+        <div className="appointments-box mb-4 p-4">
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div>
+              <h3 className="mb-0 fw-bold" style={{ fontSize: "17px" }}>Department Volume &amp; Revenue Overview</h3>
+              <small className="text-muted">
+                Arrived: {analytics?.appointmentsByStatus?.Arrived || 0} &bull; Pending:{" "}
+                {analytics?.appointmentsByStatus?.Pending || 0} &bull; Cancelled:{" "}
+                {analytics?.appointmentsByStatus?.Cancelled || 0} &bull; Completed Reports:{" "}
+                {analytics?.totalHealthReports || 0}
+              </small>
+            </div>
+          </div>
+          <div style={{ height: "230px" }}>
+            <Bar
+              data={deptChartData}
+              options={{
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: "top" } },
+                scales: { y: { beginAtZero: true } },
+              }}
+            />
+          </div>
+        </div>
+      )}
+
       <div className="admin-middle-grid">
         <div className="appointments-box">
           <div className="appointments-header">
