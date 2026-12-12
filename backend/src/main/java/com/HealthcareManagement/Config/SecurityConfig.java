@@ -1,5 +1,6 @@
 package com.HealthcareManagement.Config;
 import com.HealthcareManagement.filter.JwtAuthFilter;
+import com.HealthcareManagement.filter.RateLimitFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -42,6 +43,9 @@ public class SecurityConfig implements WebMvcConfigurer {
 
     @Autowired
     private JwtAuthFilter authFilter;
+
+    @Autowired
+    private RateLimitFilter rateLimitFilter;
 
     @Autowired
     private UserDetailsService userDetailsService;
@@ -100,6 +104,7 @@ public class SecurityConfig implements WebMvcConfigurer {
         )
         .authenticationProvider(authenticationProvider())
         .addFilterBefore(authFilter, UsernamePasswordAuthenticationFilter.class)
+        .addFilterBefore(rateLimitFilter, JwtAuthFilter.class)
         .httpBasic();
 
         return http.build();

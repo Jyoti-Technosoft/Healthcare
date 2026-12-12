@@ -3,6 +3,7 @@ package com.HealthcareManagement.Controller;
 import com.HealthcareManagement.Model.*;
 import com.HealthcareManagement.Repository.AppointmentRepository;
 import com.HealthcareManagement.Repository.DoctorLeaveRepository;
+import com.HealthcareManagement.Service.AuditLogService;
 import com.HealthcareManagement.Service.ReceptionistService;
 import io.swagger.annotations.Api;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,9 @@ public class ReceptionistController {
 
     @Autowired
     DoctorLeaveRepository doctorLeaveRepository;
+
+    @Autowired
+    AuditLogService auditLogService;
 
     @PutMapping("/auth/updateReceptionistProfile/{userId}")
     @PreAuthorize("hasAuthority('Receptionist')")
@@ -76,7 +80,12 @@ public class ReceptionistController {
     @PostMapping("/auth/bookAppointment")
     @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin','Patient')")
     public ResponseEntity<String> BookAppointment( @RequestBody UserDTO userDTO, @RequestHeader("Authorization") String authHeader){
-        return receptionistService.bookAppointment(userDTO);
+        ResponseEntity<String> response = receptionistService.bookAppointment(userDTO);
+        if (response.getStatusCode().is2xxSuccessful()) {
+            auditLogService.log("APPOINTMENT_BOOKED", "Appointment", userDTO.getAppointmentDate(),
+                    "Booked slot " + userDTO.getAppointmentTime() + " for doctor #" + userDTO.getDoctorId());
+        }
+        return response;
     }
     @GetMapping("/auth/availableSlots")
     @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin','Patient')")
@@ -202,6 +211,8 @@ public class ReceptionistController {
         appointment.setArrive(arrive);
         appointment.setUpdatedTime(java.time.LocalDateTime.now());
         appointmentRepository.save(appointment);
+        auditLogService.log("APPOINTMENT_STATUS_UPDATED", "Appointment", String.valueOf(appointmentId),
+                "Updated status to " + arrive);
         return ResponseEntity.ok("Appointment status updated successfully");
     }
 
@@ -222,6 +233,7 @@ public class ReceptionistController {
         if (userDTO.getChiefComplaint() != null) appointment.setChiefComplaint(userDTO.getChiefComplaint());
         appointment.setUpdatedTime(java.time.LocalDateTime.now());
         appointmentRepository.save(appointment);
+        auditLogService.log("VITALS_RECORDED", "Appointment", String.valueOf(appointmentId), "Recorded triage vitals");
         return ResponseEntity.ok(Map.of("message", "Triage vitals recorded successfully"));
     }
 

@@ -248,11 +248,11 @@ export default function DoctorDashboard() {
       color: "#0284c7",
     },
     {
-      title: "Clinical Rounds Status",
-      value: "Normal",
-      badgeText: "On Schedule",
+      title: "Checked-In Queue Today",
+      value: appointment.filter((a) => a.appointmentDate === new Date().toISOString().slice(0, 10) && String(a.arrive) === "1").length,
+      badgeText: "Ready for Consult",
       badgeClass: "text-success bg-success-subtle",
-      icon: "health_and_safety",
+      icon: "how_to_reg",
       color: "#006947",
     },
   ];
@@ -350,7 +350,7 @@ export default function DoctorDashboard() {
           <div className="doctor-box-header">
             <h3>Upcoming</h3>
             <a
-              href="#"
+              href="#doctorAppointments"
               onClick={(e) => {
                 e.preventDefault();
                 setMenu("doctorAppointments");

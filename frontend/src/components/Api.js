@@ -574,3 +574,10 @@ export async function getPublicOpdQueueApi() {
     return response.data;
 }
 
+export async function getAuditLogsApi(token) {
+    const response = await apiClient.get('/superAdmin/auth/auditLogs', {
+        headers: authHeaders(token),
+    });
+    return response.data;
+}
+

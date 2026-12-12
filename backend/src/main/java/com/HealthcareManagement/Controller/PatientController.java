@@ -9,6 +9,7 @@ import com.HealthcareManagement.Repository.DoctorLeaveRepository;
 import com.HealthcareManagement.Repository.HealthReportRepository;
 import com.HealthcareManagement.Repository.PatientRepository;
 import com.HealthcareManagement.Service.AccessControlService;
+import com.HealthcareManagement.Service.AuditLogService;
 import com.HealthcareManagement.Service.PdfExportService;
 import com.HealthcareManagement.Service.impl.PatientServiceImpl;
 import io.swagger.annotations.Api;
@@ -54,6 +55,9 @@ public class PatientController {
 
     @Autowired
     PdfExportService pdfExportService;
+
+    @Autowired
+    AuditLogService auditLogService;
 
     @GetMapping("/auth/new/allAppointments/{patientId}")
     @PreAuthorize("hasAnyAuthority('Patient','Doctor','Receptionist','Admin','SuperAdmin')")
@@ -102,6 +106,7 @@ public class PatientController {
         appointment.setArrive("-1");
         appointment.setUpdatedTime(LocalDateTime.now());
         appointmentRepository.save(appointment);
+        auditLogService.log("APPOINTMENT_CANCELLED", "Appointment", String.valueOf(appointmentId), "Appointment marked cancelled");
         return ResponseEntity.ok(Map.of("message", "Appointment cancelled successfully"));
     }
 
@@ -148,6 +153,8 @@ public class PatientController {
         appointment.setArrive("0");
         appointment.setUpdatedTime(LocalDateTime.now());
         appointmentRepository.save(appointment);
+        auditLogService.log("APPOINTMENT_RESCHEDULED", "Appointment", String.valueOf(appointmentId),
+                "Rescheduled to " + newDate + " (" + newTime + ")");
         return ResponseEntity.ok(Map.of("message", "Appointment rescheduled successfully"));
     }
 

@@ -5,6 +5,7 @@ import com.HealthcareManagement.Repository.AppointmentRepository;
 import com.HealthcareManagement.Repository.DoctorLeaveRepository;
 import com.HealthcareManagement.Repository.DoctorRepository;
 import com.HealthcareManagement.Service.AccessControlService;
+import com.HealthcareManagement.Service.AuditLogService;
 import com.HealthcareManagement.Service.DoctorService;
 import com.HealthcareManagement.Service.PdfExportService;
 import io.swagger.annotations.Api;
@@ -43,6 +44,9 @@ public class DoctorController {
 
     @Autowired
     PdfExportService pdfExportService;
+
+    @Autowired
+    AuditLogService auditLogService;
 
     @GetMapping("/auth/getDoctor/{userId}")
     @PreAuthorize("hasAnyAuthority('Doctor','Admin','SuperAdmin')")
@@ -133,8 +137,12 @@ public class DoctorController {
     @PreAuthorize("hasAuthority('Doctor')")
     public ResponseEntity<String> healthReport(@RequestBody UserDTO userDTO){
         try {
-
-            return doctorService.healthReport(userDTO);
+            ResponseEntity<String> response = doctorService.healthReport(userDTO);
+            if (response.getStatusCode().is2xxSuccessful()) {
+                auditLogService.log("HEALTH_REPORT_CREATED", "Appointment",
+                        String.valueOf(userDTO.getAppointmentId()), "Recorded clinical diagnosis and prescription");
+            }
+            return response;
         } catch (Exception e) {
             e.printStackTrace(); // Log the exception
             throw e; // Rethrow the exception

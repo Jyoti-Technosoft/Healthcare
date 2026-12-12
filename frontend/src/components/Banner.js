@@ -23,8 +23,22 @@ export default function Banner() {
   const [sex, setSex] = useState("male");
   const [unitSystem, setUnitSystem] = useState("metric");
 
-  // Dynamic BMI Calculation
-  const bmiValue = (weightKg / Math.pow(heightCm / 100, 2)).toFixed(1);
+  // Dynamic BMI Calculation (Metric cm/kg or Imperial in/lbs)
+  const heightMeters = unitSystem === "metric" ? heightCm / 100 : (heightCm * 2.54) / 100;
+  const weightInKg = unitSystem === "metric" ? weightKg : weightKg * 0.453592;
+  const bmiValue = heightMeters > 0 ? (weightInKg / Math.pow(heightMeters, 2)).toFixed(1) : "0.0";
+
+  const handleUnitToggle = (nextUnit) => {
+    if (nextUnit === unitSystem) return;
+    if (nextUnit === "imperial") {
+      setHeightCm(Math.round(heightCm / 2.54));
+      setWeightKg(Number((weightKg * 2.20462).toFixed(1)));
+    } else {
+      setHeightCm(Math.round(heightCm * 2.54));
+      setWeightKg(Number((weightKg / 2.20462).toFixed(1)));
+    }
+    setUnitSystem(nextUnit);
+  };
 
   const getBmiCategory = (bmi) => {
     if (bmi < 18.5) return { category: "Underweight", color: "#d97706", badgeClass: "bg-warning-subtle text-warning" };
@@ -134,25 +148,34 @@ export default function Banner() {
                 Smart Healthcare Management for <span style={{ color: "#006194" }}>Modern Hospitals</span> &amp; Patients
               </h1>
               <p className="lead text-secondary mb-5" style={{ fontSize: "1.1rem", maxWidth: "680px" }}>
-                Connecting over 120,000 verified patients with board-certified specialists, instant teleconsultations, and real-time clinical diagnostics.
+                Unified clinical operations for patients, doctors, front-desk receptionists, and hospital leadership — with live appointment scheduling, triage vitals, electronic prescriptions, and instant PDF reports.
               </p>
             </div>
           </div>
 
           {/* Multi-field Quick Search Omnibox (Elevated Bento Card) */}
           <div className="stitch-bento-card p-4 mb-5">
-            <form onSubmit={(e) => e.preventDefault()} className="row g-3 items-end">
-              
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const params = new URLSearchParams();
+                if (searchQuery.trim()) params.set("q", searchQuery.trim());
+                if (selectedSpecialty !== "all") params.set("specialty", selectedSpecialty);
+                const qs = params.toString();
+                navigate(qs ? `/findDoctors?${qs}` : "/findDoctors");
+              }}
+              className="row g-3 items-end"
+            >
               {/* Field 1: Doctor Name or Keyword */}
-              <div className="col-lg-4 col-md-6">
+              <div className="col-lg-6 col-md-6">
                 <label className="form-label fw-bold text-uppercase text-secondary mb-1" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
                   <span className="material-symbols-outlined align-middle text-primary me-1" style={{ fontSize: "16px" }}>person_search</span>
-                  Doctor Name or Keyword
+                  Doctor Name, Department or Qualification
                 </label>
                 <input
                   type="text"
                   className="form-control form-control-lg fs-6 rounded-3"
-                  placeholder="e.g. Dr. Jenkins, Cardiology"
+                  placeholder="e.g. Dr. Sharma, Cardiology, MBBS"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   style={{ backgroundColor: "#eff4ff", border: "1px solid #bfc7d2" }}
@@ -160,7 +183,7 @@ export default function Banner() {
               </div>
 
               {/* Field 2: Specialty Selector */}
-              <div className="col-lg-3 col-md-6">
+              <div className="col-lg-4 col-md-6">
                 <label className="form-label fw-bold text-uppercase text-secondary mb-1" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
                   <span className="material-symbols-outlined align-middle text-primary me-1" style={{ fontSize: "16px" }}>stethoscope</span>
                   Clinical Specialty
@@ -172,51 +195,38 @@ export default function Banner() {
                   style={{ backgroundColor: "#eff4ff", border: "1px solid #bfc7d2" }}
                 >
                   <option value="all">All Specialties</option>
-                  <option value="cardiology">Cardiology</option>
-                  <option value="neurology">Neurology</option>
-                  <option value="pediatrics">Pediatrics</option>
-                  <option value="orthopedics">Orthopedics</option>
+                  {availableSpecialties.map((spec) => (
+                    <option key={spec} value={spec}>
+                      {spec}
+                    </option>
+                  ))}
                 </select>
               </div>
 
-              {/* Field 3: Symptoms or Condition */}
-              <div className="col-lg-3 col-md-6">
-                <label className="form-label fw-bold text-uppercase text-secondary mb-1" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
-                  <span className="material-symbols-outlined align-middle text-primary me-1" style={{ fontSize: "16px" }}>monitor_heart</span>
-                  Symptoms or Condition
-                </label>
-                <input
-                  type="text"
-                  className="form-control form-control-lg fs-6 rounded-3"
-                  placeholder="e.g. Chest pain, Migraine"
-                  style={{ backgroundColor: "#eff4ff", border: "1px solid #bfc7d2" }}
-                />
-              </div>
-
               {/* Action Button */}
-              <div className="col-lg-2 col-md-6 d-grid">
-                <Link
-                  to="/findDoctors"
+              <div className="col-lg-2 col-md-12 d-grid">
+                <button
+                  type="submit"
                   className="btn btn-primary btn-lg rounded-3 fw-bold d-inline-flex align-items-center justify-content-center gap-2"
                   style={{ backgroundColor: "#006194", borderColor: "#006194" }}
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>search</span>
                   <span>Search</span>
-                </Link>
+                </button>
               </div>
             </form>
 
             {/* Omnibox Quick Chips */}
             <div className="mt-3 pt-3 border-top d-flex flex-wrap align-items-center gap-2 text-secondary" style={{ fontSize: "12px" }}>
-              <span className="fw-bold">Frequent Searches:</span>
-              <button type="button" onClick={() => setSearchQuery("Cardiology")} className="stitch-chip">Heart Palpitations</button>
-              <button type="button" onClick={() => setSearchQuery("Pediatric")} className="stitch-chip">Pediatric Wellness</button>
-              <button type="button" onClick={() => setSearchQuery("Neurology")} className="stitch-chip">Spine MRI Review</button>
-              <button type="button" onClick={() => setSearchQuery("Orthopedics")} className="stitch-chip">Post-Op Telehealth</button>
+              <span className="fw-bold">Quick Specialties:</span>
+              <button type="button" onClick={() => setSearchQuery("Cardiology")} className="stitch-chip">Cardiology</button>
+              <button type="button" onClick={() => setSearchQuery("Pediatrics")} className="stitch-chip">Pediatrics</button>
+              <button type="button" onClick={() => setSearchQuery("Orthopedic")} className="stitch-chip">Orthopedics</button>
+              <button type="button" onClick={() => setSearchQuery("Radiology")} className="stitch-chip">Radiology</button>
             </div>
           </div>
 
-          {/* Quick Stats Ribbon (4 metric cards matching Stitch) */}
+          {/* Quick Stats Ribbon (Live & Platform Capabilities) */}
           <div className="row g-3">
             <div className="col-xl-3 col-sm-6">
               <div className="stitch-stat-card">
@@ -224,35 +234,37 @@ export default function Banner() {
                   <span className="material-symbols-outlined" style={{ fontSize: "26px" }}>medical_services</span>
                 </div>
                 <div className="stitch-stat-content">
-                  <div className="stitch-stat-num">1,450+</div>
-                  <div className="stitch-stat-title text-primary">Verified Specialists</div>
-                  <div className="stitch-stat-sub">99.4% Board Certified</div>
+                  <div className="stitch-stat-num">{doctorsList.length}</div>
+                  <div className="stitch-stat-title text-primary">Active Specialists</div>
+                  <div className="stitch-stat-sub">{availableSpecialties.length || 4} Clinical Departments</div>
                 </div>
               </div>
             </div>
 
             <div className="col-xl-3 col-sm-6">
-              <div className="stitch-stat-card">
-                <div className="stitch-icon-box" style={{ backgroundColor: "#dae2fd", color: "#565e74" }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: "26px" }}>diversity_1</span>
+              <Link to="/counter" className="text-decoration-none">
+                <div className="stitch-stat-card">
+                  <div className="stitch-icon-box" style={{ backgroundColor: "#dae2fd", color: "#565e74" }}>
+                    <span className="material-symbols-outlined" style={{ fontSize: "26px" }}>monitor</span>
+                  </div>
+                  <div className="stitch-stat-content">
+                    <div className="stitch-stat-num">Live OPD</div>
+                    <div className="stitch-stat-title text-primary">Waiting Room Queue</div>
+                    <div className="stitch-stat-sub">Real-time Token Display</div>
+                  </div>
                 </div>
-                <div className="stitch-stat-content">
-                  <div className="stitch-stat-num">320,000+</div>
-                  <div className="stitch-stat-title text-primary">Active Patients Served</div>
-                  <div className="stitch-stat-sub">Across 42 Clinical Facilities</div>
-                </div>
-              </div>
+              </Link>
             </div>
 
             <div className="col-xl-3 col-sm-6">
               <div className="stitch-stat-card">
                 <div className="stitch-icon-box" style={{ backgroundColor: "#6ffbbe", color: "#006947" }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: "26px" }}>check_circle</span>
+                  <span className="material-symbols-outlined" style={{ fontSize: "26px" }}>description</span>
                 </div>
                 <div className="stitch-stat-content">
-                  <div className="stitch-stat-num">99.8%</div>
-                  <div className="stitch-stat-title" style={{ color: "#006947" }}>Clinical Accuracy</div>
-                  <div className="stitch-stat-sub">5-Star Satisfaction Rating</div>
+                  <div className="stitch-stat-num">Digital Rx</div>
+                  <div className="stitch-stat-title" style={{ color: "#006947" }}>Instant PDF Reports</div>
+                  <div className="stitch-stat-sub">EHR, Vitals &amp; Allergy Alerts</div>
                 </div>
               </div>
             </div>
@@ -264,8 +276,8 @@ export default function Banner() {
                 </div>
                 <div className="stitch-stat-content">
                   <div className="stitch-stat-num">24/7 / 365</div>
-                  <div className="stitch-stat-title" style={{ color: "#ba1a1a" }}>Emergency Support</div>
-                  <div className="stitch-stat-sub">Instant On-Demand Triage</div>
+                  <div className="stitch-stat-title" style={{ color: "#ba1a1a" }}>Patient Self-Service</div>
+                  <div className="stitch-stat-sub">Book, Reschedule &amp; Receipts</div>
                 </div>
               </div>
             </div>
@@ -297,7 +309,7 @@ export default function Banner() {
             <div className="d-flex align-items-center gap-2">
               <span className="badge rounded-pill bg-white text-dark border px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2" style={{ fontSize: "12px" }}>
                 <span className="rounded-circle bg-success" style={{ width: "8px", height: "8px" }}></span>
-                {doctorsList.length > 0 ? `${doctorsList.length} Clinicians Online Now` : "14 Clinicians Online Now"}
+                {doctorsList.length} Clinicians Available
               </span>
             </div>
           </div>
@@ -369,10 +381,9 @@ export default function Banner() {
                           <h4 className="fw-bold text-dark mb-1" style={{ fontSize: "16px", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{doctor.name}</h4>
                           <p className="text-secondary mb-2" style={{ fontSize: "12px" }}>{doctor.designation || "Senior Specialist"}</p>
 
-                          <div className="d-flex align-items-center gap-1 mb-2">
-                            <span className="material-symbols-outlined text-warning" style={{ fontSize: "18px" }}>star</span>
-                            <span className="fw-bold text-dark" style={{ fontSize: "13px" }}>4.95</span>
-                            <span className="text-secondary" style={{ fontSize: "12px" }}>(120+ reviews)</span>
+                          <div className="d-flex align-items-center gap-1.5 mb-2 text-secondary" style={{ fontSize: "12px" }}>
+                            <span className="material-symbols-outlined text-primary" style={{ fontSize: "16px" }}>apartment</span>
+                            <span className="text-truncate">{doctor.department || "Clinical Department"}</span>
                           </div>
 
                           <div className="py-2 my-2 border-top border-bottom text-secondary" style={{ fontSize: "12px" }}>
@@ -392,7 +403,7 @@ export default function Banner() {
                         <div className="d-flex justify-content-between align-items-baseline mb-3">
                           <span className="text-secondary" style={{ fontSize: "12px" }}>Consultation Fee</span>
                           <div className="text-end">
-                            <span className="fw-bold fs-5 text-dark">${doctor.consultationCharge || "100"}</span>
+                            <span className="fw-bold fs-5 text-dark">₹{doctor.consultationCharge || "500"}</span>
                             <span className="text-secondary" style={{ fontSize: "12px" }}> / session</span>
                           </div>
                         </div>
@@ -465,18 +476,22 @@ export default function Banner() {
                   </div>
 
                   <div className="btn-group btn-group-sm">
-                    <button onClick={() => setUnitSystem("metric")} className={`btn ${unitSystem === "metric" ? "btn-primary" : "btn-outline-secondary"}`}>Metric</button>
-                    <button onClick={() => setUnitSystem("imperial")} className={`btn ${unitSystem === "imperial" ? "btn-primary" : "btn-outline-secondary"}`}>Imperial</button>
+                    <button onClick={() => handleUnitToggle("metric")} className={`btn ${unitSystem === "metric" ? "btn-primary" : "btn-outline-secondary"}`}>Metric</button>
+                    <button onClick={() => handleUnitToggle("imperial")} className={`btn ${unitSystem === "imperial" ? "btn-primary" : "btn-outline-secondary"}`}>Imperial</button>
                   </div>
                 </div>
 
                 <div className="row g-3 mb-4">
                   <div className="col-6">
-                    <label className="form-label fw-semibold text-secondary" style={{ fontSize: "12px" }}>Height (cm)</label>
+                    <label className="form-label fw-semibold text-secondary" style={{ fontSize: "12px" }}>
+                      Height ({unitSystem === "metric" ? "cm" : "in"})
+                    </label>
                     <input type="number" className="form-control" value={heightCm} onChange={(e) => setHeightCm(Number(e.target.value))} />
                   </div>
                   <div className="col-6">
-                    <label className="form-label fw-semibold text-secondary" style={{ fontSize: "12px" }}>Weight (kg)</label>
+                    <label className="form-label fw-semibold text-secondary" style={{ fontSize: "12px" }}>
+                      Weight ({unitSystem === "metric" ? "kg" : "lbs"})
+                    </label>
                     <input type="number" step="0.5" className="form-control" value={weightKg} onChange={(e) => setWeightKg(Number(e.target.value))} />
                   </div>
                   <div className="col-6">
@@ -606,7 +621,7 @@ export default function Banner() {
       </section>
 
       {/* ================= 4. ACCREDITATION & INSTITUTIONAL COMPLIANCE STRIP ================= */}
-      <section className="py-4 bg-white border-bottom">
+      <section className="py-4 bg-white border-bottom" id="about">
         <div className="container">
           <div className="text-center mb-3">
             <span className="text-uppercase fw-bold text-secondary" style={{ fontSize: "11px", letterSpacing: "1px" }}>
@@ -770,7 +785,7 @@ export default function Banner() {
               <span className="fw-semibold">WCAG 2.1 AA Compliant • High Contrast Mode Ready • Screen Reader Optimized</span>
             </div>
             <div className="text-center text-md-end">
-              &copy; 2025 AegisHealth Clinical Network. All rights reserved. HIPAA &amp; WCAG 2.1 AA Compliant.
+              &copy; {new Date().getFullYear()} AegisHealth Clinical Network. All rights reserved. HIPAA &amp; WCAG 2.1 AA Compliant.
             </div>
           </div>
         </div>
@@ -825,7 +840,7 @@ export default function Banner() {
                   </div>
                   <div className="d-flex justify-content-between py-1">
                     <span className="text-secondary fw-semibold">Consultation Fee:</span>
-                    <span className="text-success fw-bold">${selectedDoctorModal.consultationCharge || "100"}</span>
+                    <span className="text-success fw-bold">₹{selectedDoctorModal.consultationCharge || "500"}</span>
                   </div>
                 </div>
               </div>

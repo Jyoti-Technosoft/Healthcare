@@ -1,12 +1,13 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Cookies from "js-cookie";
-import { useNavigate } from "react-router-dom";
 import "../assets/css/Global/Header.css";
 
 export default function Header() {
   const userEmail = Cookies.get("email");
   const navigate = useNavigate();
+  const location = useLocation();
+  const currentPath = location.pathname;
 
   // State for Side Drawer
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -26,7 +27,7 @@ export default function Header() {
   return (
     <>
       {/* ================= TOP EMERGENCY BANNER ================= */}
-      <div 
+      <div
         className="px-4 py-2 text-center d-flex items-center justify-content-center gap-3 border-bottom"
         style={{
           backgroundColor: "#dce9ff",
@@ -41,8 +42,8 @@ export default function Header() {
         </div>
         <span style={{ color: "#bfc7d2" }}>|</span>
         <span className="d-none d-sm-inline">Immediate Medical Care Required?</span>
-        <a 
-          className="d-inline-flex align-items-center gap-1 fw-semibold text-decoration-none" 
+        <a
+          className="d-inline-flex align-items-center gap-1 fw-semibold text-decoration-none"
           href="tel:18002344763"
           style={{ color: "#ba1a1a" }}
         >
@@ -52,7 +53,7 @@ export default function Header() {
       </div>
 
       {/* ================= STITCH HEADER (TopNavBar) ================= */}
-      <header 
+      <header
         className="sticky-top border-bottom shadow-sm"
         style={{
           backgroundColor: "#ffffff",
@@ -61,10 +62,10 @@ export default function Header() {
         }}
       >
         <div className="container d-flex justify-content-between align-items-center" style={{ height: "76px" }}>
-          
+
           {/* Brand Logo */}
           <Link to="/" onClick={closeMenu} className="d-flex align-items-center gap-3 text-decoration-none">
-            <div 
+            <div
               className="rounded-3 d-flex align-items-center justify-content-center text-white shadow-sm"
               style={{
                 width: "42px",
@@ -76,8 +77,8 @@ export default function Header() {
               <span className="material-symbols-outlined" style={{ fontSize: "24px" }}>local_hospital</span>
             </div>
             <div className="d-flex flex-column">
-              <span 
-                className="fw-bold tracking-tight lh-1" 
+              <span
+                className="fw-bold tracking-tight lh-1"
                 style={{
                   fontFamily: "'Plus Jakarta Sans', sans-serif",
                   fontSize: "20px",
@@ -87,8 +88,8 @@ export default function Header() {
               >
                 Aegis<span style={{ color: "#0b1c30" }}>Health</span>
               </span>
-              <span 
-                className="text-uppercase fw-semibold" 
+              <span
+                className="text-uppercase fw-semibold"
                 style={{
                   fontSize: "10px",
                   color: "#565e74",
@@ -102,32 +103,44 @@ export default function Header() {
 
           {/* Desktop Navigation Links */}
           <nav className="d-none d-md-flex align-items-center gap-4">
-            <Link 
-              to="/" 
-              onClick={closeMenu} 
+            <Link
+              to="/"
+              onClick={closeMenu}
               className="text-decoration-none fw-semibold pb-1"
               style={{
                 fontSize: "14px",
-                color: "#006194",
-                borderBottom: "2px solid #006194"
+                color: currentPath === "/" ? "#006194" : "#3f4850",
+                borderBottom: currentPath === "/" ? "2px solid #006194" : "2px solid transparent"
               }}
             >
               Home
             </Link>
-            <Link 
-              to="/findDoctors" 
-              onClick={closeMenu} 
+            <Link
+              to="/findDoctors"
+              onClick={closeMenu}
               className="text-decoration-none fw-semibold pb-1"
               style={{
                 fontSize: "14px",
-                color: "#3f4850",
-                borderBottom: "2px solid transparent"
+                color: currentPath === "/findDoctors" ? "#006194" : "#3f4850",
+                borderBottom: currentPath === "/findDoctors" ? "2px solid #006194" : "2px solid transparent"
               }}
             >
               Find Doctors
             </Link>
-            <a 
-              href="/#calculators" 
+            <Link
+              to="/counter"
+              onClick={closeMenu}
+              className="text-decoration-none fw-semibold pb-1"
+              style={{
+                fontSize: "14px",
+                color: currentPath === "/counter" ? "#006194" : "#3f4850",
+                borderBottom: currentPath === "/counter" ? "2px solid #006194" : "2px solid transparent"
+              }}
+            >
+              Live Queue
+            </Link>
+            <a
+              href="/#calculators"
               className="text-decoration-none fw-semibold pb-1"
               style={{
                 fontSize: "14px",
@@ -137,8 +150,8 @@ export default function Header() {
             >
               Health Calculators
             </a>
-            <a 
-              href="/#about" 
+            <a
+              href="/#about"
               className="text-decoration-none fw-semibold pb-1"
               style={{
                 fontSize: "14px",
@@ -152,9 +165,9 @@ export default function Header() {
 
           {/* Trailing Action Cluster */}
           <div className="d-flex align-items-center gap-2">
-            
+
             {/* Quick Support Icon Button */}
-            <a 
+            <a
               href="tel:18002344763"
               className="btn btn-light btn-sm rounded-3 p-2 d-none d-sm-inline-flex align-items-center text-secondary border-0"
               title="Clinical Support"
@@ -233,6 +246,9 @@ export default function Header() {
               <Link to="/findDoctors" onClick={closeMenu} className="btn btn-light text-start py-2 px-3 fw-semibold text-dark">
                 Find Doctors
               </Link>
+              <Link to="/counter" onClick={closeMenu} className="btn btn-light text-start py-2 px-3 fw-semibold text-dark">
+                Live Queue
+              </Link>
               <a href="/#calculators" onClick={closeMenu} className="btn btn-light text-start py-2 px-3 fw-semibold text-dark">
                 Health Calculators
               </a>
@@ -250,4 +266,4 @@ export default function Header() {
       </header>
     </>
   );
-}
+}

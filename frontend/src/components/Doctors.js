@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import Cookies from "js-cookie";
 import Header from "./Header";
 import { getDoctorsApi } from "./Api";
@@ -16,13 +16,14 @@ function formatDoctorShift(doc) {
 
 export default function Doctors() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [doctors, setDoctors] = useState([]);
   const [selectedDoctorModal, setSelectedDoctorModal] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Search & Filter State
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedSpecialty, setSelectedSpecialty] = useState("all");
+  // Search & Filter State (initialized from query params if navigated from Banner)
+  const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "");
+  const [selectedSpecialty, setSelectedSpecialty] = useState(searchParams.get("specialty") || "all");
   const [selectedShift, setSelectedShift] = useState("all");
 
   // Helper to decode Base64 image
@@ -195,7 +196,6 @@ export default function Doctors() {
                   <option value="all">All Shifts</option>
                   <option value="morning">Morning Shift</option>
                   <option value="evening">Evening Shift</option>
-                  <option value="night">Night / On-Call</option>
                 </select>
               </div>
             </div>
@@ -273,10 +273,9 @@ export default function Doctors() {
                           {doctor.designation || "Senior Clinical Specialist"}
                         </p>
 
-                        <div className="d-flex align-items-center gap-1 mb-2">
-                          <span className="material-symbols-outlined text-warning" style={{ fontSize: "17px" }}>star</span>
-                          <span className="fw-bold text-dark" style={{ fontSize: "13px" }}>4.95</span>
-                          <span className="text-secondary" style={{ fontSize: "11px" }}>(120+ reviews)</span>
+                        <div className="d-flex align-items-center gap-1.5 mb-2 text-secondary" style={{ fontSize: "12px" }}>
+                          <span className="material-symbols-outlined text-primary" style={{ fontSize: "16px" }}>apartment</span>
+                          <span className="text-truncate">{doctor.department || "Clinical Department"}</span>
                         </div>
 
                         <div className="py-2 my-2 border-top border-bottom text-secondary" style={{ fontSize: "12px" }}>
@@ -296,7 +295,7 @@ export default function Doctors() {
                         <div className="d-flex justify-content-between align-items-baseline mb-3">
                           <span className="text-secondary" style={{ fontSize: "12px" }}>Consultation Fee</span>
                           <div className="text-end">
-                            <span className="fw-bold fs-5 text-dark">${doctor.consultationCharge || "100"}</span>
+                            <span className="fw-bold fs-5 text-dark">₹{doctor.consultationCharge || "500"}</span>
                             <span className="text-secondary" style={{ fontSize: "11px" }}> / visit</span>
                           </div>
                         </div>
@@ -411,7 +410,7 @@ export default function Doctors() {
                   </div>
                   <div className="d-flex justify-content-between py-1.5">
                     <span className="text-secondary fw-semibold">Consultation Fee:</span>
-                    <span className="text-success fw-bold">${selectedDoctorModal.consultationCharge || "100"}</span>
+                    <span className="text-success fw-bold">₹{selectedDoctorModal.consultationCharge || "500"}</span>
                   </div>
                 </div>
 

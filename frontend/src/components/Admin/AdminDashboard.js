@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { getAllUsers, getAdminAnalyticsApi } from "../Api";
+import { getAllUsers, getAdminAnalyticsApi, getAuditLogsApi } from "../Api";
 import Cookies from "js-cookie";
 import "../../assets/css/Admin/adminDashboard.css";
 import { useDispatch } from "react-redux";
@@ -22,6 +22,7 @@ export default function AdminDashboard() {
   const [receptionist, setReceptionist] = useState([]);
   const [doctor, setDoctor] = useState([]);
   const [analytics, setAnalytics] = useState(null);
+  const [auditLogs, setAuditLogs] = useState([]);
 
   // --- PAGINATION STATE ---
   const [page, setPage] = useState(1);
@@ -37,15 +38,17 @@ export default function AdminDashboard() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [usersRes, analyticsRes] = await Promise.all([
+        const [usersRes, analyticsRes, logsRes] = await Promise.all([
           getAllUsers(token),
           getAdminAnalyticsApi(token).catch(() => null),
+          getAuditLogsApi(token).catch(() => []),
         ]);
         const data = Array.isArray(usersRes) ? usersRes : [];
         setUsers(data);
         setReceptionist(data.filter((u) => u.role === "Receptionist"));
         setDoctor(data.filter((u) => u.role === "Doctor"));
         setAnalytics(analyticsRes);
+        setAuditLogs(Array.isArray(logsRes) ? logsRes.slice(0, 10) : []);
       } catch (error) {
         console.error("Error fetching users:", error);
       }
@@ -332,6 +335,64 @@ export default function AdminDashboard() {
               </button>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* SECURITY & CLINICAL AUDIT TRAIL */}
+      <div className="appointments-box mt-4">
+        <div className="appointments-header">
+          <div className="d-flex align-items-center gap-2">
+            <span className="material-symbols-outlined text-primary" style={{ fontSize: "22px" }}>verified_user</span>
+            <h3 className="mb-0">Recent Security &amp; Clinical Audit Trail</h3>
+          </div>
+          <span className="badge bg-light text-secondary border">Latest {auditLogs.length} events</span>
+        </div>
+        <div className="box-content">
+          <div className="table-wrapper">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th>Actor</th>
+                  <th>Target</th>
+                  <th>Details</th>
+                  <th>Timestamp</th>
+                </tr>
+              </thead>
+              <tbody>
+                {auditLogs.length > 0 ? (
+                  auditLogs.map((log) => (
+                    <tr key={log.id}>
+                      <td>
+                        <span className="badge bg-primary-subtle text-primary rounded-pill px-2.5 py-1" style={{ fontSize: "11px" }}>
+                          {log.action}
+                        </span>
+                      </td>
+                      <td className="fw-medium text-dark">
+                        {log.actorEmail || "System"}{" "}
+                        <small className="text-muted">({log.actorRole || "-"})</small>
+                      </td>
+                      <td className="text-secondary">
+                        {log.targetType || "-"} {log.targetId ? `#${log.targetId}` : ""}
+                      </td>
+                      <td className="text-muted" style={{ maxWidth: "300px" }}>
+                        {log.details || "-"}
+                      </td>
+                      <td className="text-secondary" style={{ fontSize: "12px", whiteSpace: "nowrap" }}>
+                        {log.createdTime ? new Date(log.createdTime).toLocaleString() : "-"}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="5" className="no-data">
+                      Audit events will appear automatically as users sign in and update clinical records.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>

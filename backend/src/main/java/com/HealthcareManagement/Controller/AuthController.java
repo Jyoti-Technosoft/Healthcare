@@ -5,6 +5,7 @@ import com.HealthcareManagement.Model.User;
 import com.HealthcareManagement.Model.UserDTO;
 import com.HealthcareManagement.Repository.PatientRepository;
 import com.HealthcareManagement.Repository.UserRepository;
+import com.HealthcareManagement.Service.AuditLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,6 +36,9 @@ public class AuthController {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private AuditLogService auditLogService;
 
     @PostMapping("/registerPatient")
     @Transactional
@@ -85,6 +89,9 @@ public class AuthController {
         patient.setUpdatedTime(now);
         patient.setUser(savedUser);
         patientRepository.save(patient);
+
+        auditLogService.logAs(normalizedEmail, "Patient", "PATIENT_SELF_REGISTERED",
+                "User", String.valueOf(savedUser.getId()), "Patient account registered via public portal");
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of("message", "Patient account registered successfully"));

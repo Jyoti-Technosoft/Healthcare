@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import Header from "./Header";
 import { Link, useNavigate } from "react-router-dom";
-import { ToastContainer, toast } from "react-toastify";
+import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { validateRequireEmail, validateRequirePassword } from "./Validations";
 import { handleAdminLogin } from "./AdminAuthHelper";
@@ -488,50 +488,13 @@ function Login() {
                     )}
                   </div>
 
-                  {/* SSO Divider */}
-                  <div className="position-relative text-center my-3">
-                    <hr className="my-0" style={{ borderColor: "#bfc7d2" }} />
-                    <span
-                      className="position-absolute top-50 start-50 translate-middle px-3 bg-white text-secondary fw-semibold text-uppercase"
-                      style={{ fontSize: "10px", letterSpacing: "0.5px" }}
-                    >
-                      Enterprise Federated SSO
-                    </span>
-                  </div>
-
-                  {/* SSO Options */}
-                  <div className="row g-2 mb-3">
-                    <div className="col-6">
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary w-100 py-2 rounded-3 d-flex align-items-center justify-content-center gap-2"
-                        style={{ fontSize: "12px", borderColor: "#bfc7d2", color: "#3f4850" }}
-                        onClick={() => toast.info("Epic Systems SSO requires organization IdP configuration.")}
-                      >
-                        <span className="rounded-circle bg-danger" style={{ width: "8px", height: "8px" }}></span>
-                        <span>Epic Systems SSO</span>
-                      </button>
-                    </div>
-                    <div className="col-6">
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary w-100 py-2 rounded-3 d-flex align-items-center justify-content-center gap-2"
-                        style={{ fontSize: "12px", borderColor: "#bfc7d2", color: "#3f4850" }}
-                        onClick={() => toast.info("SMART on FHIR gateway is enabled for enterprise deployments.")}
-                      >
-                        <span className="rounded-circle bg-primary" style={{ width: "8px", height: "8px" }}></span>
-                        <span>SMART on FHIR</span>
-                      </button>
-                    </div>
-                  </div>
-
                   {/* Sign Up Link */}
-                  <div className="text-center pt-2">
+                  <div className="text-center pt-3 mt-2 border-top">
                     <span className="text-secondary" style={{ fontSize: "13px" }}>
-                      New patient or clinician without credentials?{" "}
+                      New patient without credentials?{" "}
                     </span>
                     <Link to="/registration" className="fw-bold text-decoration-none" style={{ color: "#006194", fontSize: "13px" }}>
-                      Register Portal Account
+                      Register Patient Account
                     </Link>
                   </div>
                 </div>

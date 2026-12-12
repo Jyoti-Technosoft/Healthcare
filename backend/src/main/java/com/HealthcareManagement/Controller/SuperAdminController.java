@@ -9,6 +9,7 @@ import com.HealthcareManagement.Repository.HealthReportRepository;
 import com.HealthcareManagement.Repository.PatientRepository;
 import com.HealthcareManagement.Repository.UserRepository;
 import com.HealthcareManagement.Service.AccessControlService;
+import com.HealthcareManagement.Service.AuditLogService;
 import com.HealthcareManagement.Service.EmailService;
 import com.HealthcareManagement.Service.StorageService;
 import com.HealthcareManagement.Service.impl.*;
@@ -79,6 +80,9 @@ public class SuperAdminController {
     private AccessControlService accessControlService;
 
     @Autowired
+    private AuditLogService auditLogService;
+
+    @Autowired
     private UserServiceImpl userService;
 
     @Autowired
@@ -132,11 +136,13 @@ public class SuperAdminController {
                 response.put("userId", userId);
                 response.put("email",email);
                 response.put("role",role);
+                auditLogService.logAs(email, role, "LOGIN_SUCCESS", "User", String.valueOf(userId), "User signed in");
                 return ResponseEntity.ok(response);
             } else {
                 throw new BadCredentialsException("Invalid email or password!");
             }
         } catch (BadCredentialsException e) {
+            auditLogService.logAs(authRequest.getEmail(), "Anonymous", "LOGIN_FAILED", "User", null, "Invalid credentials attempt");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Collections.singletonMap("error", "Authentication failed: " + e.getMessage()));
         } catch (Exception e) {
             e.printStackTrace();
@@ -223,7 +229,15 @@ public class SuperAdminController {
         targetUser.setEnabled(enabled);
         targetUser.setUpdatedTime(LocalDateTime.now());
         userRepository.save(targetUser);
+        auditLogService.log("USER_STATUS_UPDATED", "User", String.valueOf(userId),
+                (enabled ? "Enabled" : "Disabled") + " account " + targetUser.getEmail());
         return ResponseEntity.ok(Map.of("message", "User status updated", "enabled", enabled));
+    }
+
+    @GetMapping("/auth/auditLogs")
+    @PreAuthorize("hasAnyAuthority('SuperAdmin', 'Admin')")
+    public ResponseEntity<List<AuditLog>> getAuditLogs() {
+        return ResponseEntity.ok(auditLogService.getRecentLogs());
     }
 
     @GetMapping("/auth/analytics")

@@ -5,6 +5,7 @@ import com.HealthcareManagement.Controller.HealthController;
 import com.HealthcareManagement.Service.impl.JwtService;
 import com.HealthcareManagement.Service.impl.SuperAdminServiceImpl;
 import com.HealthcareManagement.filter.JwtAuthFilter;
+import com.HealthcareManagement.filter.RateLimitFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -25,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = HealthController.class)
-@Import({SecurityConfig.class, JwtAuthFilter.class})
+@Import({SecurityConfig.class, JwtAuthFilter.class, RateLimitFilter.class})
 class HealthControllerTest {
 
     @Autowired

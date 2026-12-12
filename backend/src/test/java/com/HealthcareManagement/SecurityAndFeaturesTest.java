@@ -20,6 +20,7 @@ import com.HealthcareManagement.Repository.HealthReportRepository;
 import com.HealthcareManagement.Repository.PatientRepository;
 import com.HealthcareManagement.Repository.UserRepository;
 import com.HealthcareManagement.Service.AccessControlService;
+import com.HealthcareManagement.Service.AuditLogService;
 import com.HealthcareManagement.Service.EmailService;
 import com.HealthcareManagement.Service.PdfExportService;
 import com.HealthcareManagement.Service.StorageService;
@@ -31,6 +32,7 @@ import com.HealthcareManagement.Service.impl.SuperAdminServiceImpl;
 import com.HealthcareManagement.Service.impl.UserInfoDetails;
 import com.HealthcareManagement.Service.impl.UserServiceImpl;
 import com.HealthcareManagement.filter.JwtAuthFilter;
+import com.HealthcareManagement.filter.RateLimitFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -61,7 +63,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         DoctorController.class,
         SuperAdminController.class
 })
-@Import({SecurityConfig.class, JwtAuthFilter.class, GlobalExceptionHandler.class, AccessControlService.class, PdfExportService.class})
+@Import({SecurityConfig.class, JwtAuthFilter.class, RateLimitFilter.class, GlobalExceptionHandler.class, AccessControlService.class, PdfExportService.class})
 class SecurityAndFeaturesTest {
 
     @Autowired
@@ -85,6 +87,7 @@ class SecurityAndFeaturesTest {
     @MockBean private UserServiceImpl userService;
     @MockBean private EmailService emailService;
     @MockBean private StorageService storageService;
+    @MockBean private AuditLogService auditLogService;
     @MockBean private JwtService jwtService;
     @MockBean private AuthenticationManager authenticationManager;
 
@@ -241,5 +244,23 @@ class SecurityAndFeaturesTest {
         assertTrue(new String(rxPdf, 0, 5, StandardCharsets.US_ASCII).startsWith("%PDF-"));
         assertTrue(rcptPdf.length > 500);
         assertTrue(new String(rcptPdf, 0, 5, StandardCharsets.US_ASCII).startsWith("%PDF-"));
+    }
+
+    @Test
+    void rateLimitBlocksExcessiveAuthRequests() throws Exception {
+        for (int i = 0; i < 25; i++) {
+            mockMvc.perform(post("/auth/registerPatient")
+                            .header("X-Forwarded-For", "198.51.100.77")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"bad\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        mockMvc.perform(post("/auth/registerPatient")
+                        .header("X-Forwarded-For", "198.51.100.77")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"bad\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.status").value(429));
     }
 }
