@@ -7,7 +7,21 @@ const apiClient = axios.create({
     baseURL: API_BASE_URL,
 });
 
+const PUBLIC_PATHS = [
+    '/superAdmin/loginAdmin',
+    '/superAdmin/forgotPassword/',
+    '/superAdmin/public/',
+    '/superAdmin/getDoctors',
+    '/superAdmin/getAllDoctorsWithImages',
+    '/auth/registerPatient',
+];
+
 apiClient.interceptors.request.use((config) => {
+    const reqUrl = config.url || '';
+    const isPublic = PUBLIC_PATHS.some((prefix) => reqUrl.startsWith(prefix));
+    if (isPublic) {
+        return config;
+    }
     const cookieToken = Cookies.get('authToken');
     const existingAuth = config.headers?.Authorization;
     if ((!existingAuth || existingAuth === 'Bearer undefined' || existingAuth === 'Bearer null') && cookieToken) {

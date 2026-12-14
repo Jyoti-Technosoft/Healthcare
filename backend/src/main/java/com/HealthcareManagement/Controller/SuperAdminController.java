@@ -125,11 +125,12 @@ public class SuperAdminController {
 
     @PostMapping("/loginAdmin")
     public ResponseEntity<Map<String, Object>> login(@RequestBody AuthRequest authRequest){
+        String rawEmail = authRequest.getEmail() != null ? authRequest.getEmail().trim() : "";
         try {
-            Authentication authentication = authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(authRequest.getEmail(), authRequest.getPassword()));
+            Authentication authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(rawEmail, authRequest.getPassword()));
             if (authentication.isAuthenticated()) {
-                //int userId = user.getId();
-                String jwtToken = jwtService.generateToken(authRequest.getEmail());
+                String jwtToken = jwtService.generateToken(rawEmail);
                 long userId = jwtService.getUserIdFromToken(jwtToken);
                 String email=jwtService.getEmailFromToken(jwtToken);
                 String role=jwtService.getRoleFromToken(jwtToken);

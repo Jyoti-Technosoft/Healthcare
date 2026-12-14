@@ -38,7 +38,16 @@ export async function handleAdminLogin(email, password, navigate, setLoginError)
             setLoginError("Login failed. Please try again later.");
         }
     } catch (err) {
-        setLoginError("Invalid username or password. Please try again.");
+        const status = err?.response?.status;
+        if (!err?.response) {
+            setLoginError("Unable to reach the authentication server. Please verify the backend URL or wait a moment.");
+        } else if (status === 429) {
+            setLoginError("Too many login attempts. Please wait a minute and try again.");
+        } else if (status >= 500) {
+            setLoginError(err?.response?.data?.error || "Server authentication error. Please check backend logs.");
+        } else {
+            setLoginError("Invalid username or password. Please try again.");
+        }
     }
 }
 

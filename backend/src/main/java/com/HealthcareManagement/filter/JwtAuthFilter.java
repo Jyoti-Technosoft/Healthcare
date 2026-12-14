@@ -30,7 +30,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return "/health".equals(path) || "/health/".equals(path) || "/api/health".equals(path);
+        return "/health".equals(path)
+                || "/health/".equals(path)
+                || "/api/health".equals(path)
+                || "/superAdmin/loginAdmin".equals(path)
+                || "/auth/registerPatient".equals(path)
+                || path.startsWith("/superAdmin/forgotPassword/")
+                || path.startsWith("/superAdmin/public/");
     }
 
     @Override
@@ -40,18 +46,28 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String email = null;
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             token = authHeader.substring(7);
-            email = jwtService.extractUsername(token);
+            try {
+                email = jwtService.extractUsername(token);
+            } catch (Exception ex) {
+                logger.debug("Ignoring invalid/expired JWT token: " + ex.getMessage());
+                SecurityContextHolder.clearContext();
+            }
         }
 
         if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            UserDetails userDetails = adminService.loadUserByUsername(email);
-            if (jwtService.validateToken(token, userDetails)) {
-                logger.debug("Token is valid");
-                UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-                authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(authToken);
-            } else {
-                logger.debug("Token validation failed");
+            try {
+                UserDetails userDetails = adminService.loadUserByUsername(email);
+                if (jwtService.validateToken(token, userDetails)) {
+                    logger.debug("Token is valid");
+                    UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                    authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(authToken);
+                } else {
+                    logger.debug("Token validation failed");
+                }
+            } catch (Exception ex) {
+                logger.debug("Ignoring JWT authentication failure: " + ex.getMessage());
+                SecurityContextHolder.clearContext();
             }
         }
 

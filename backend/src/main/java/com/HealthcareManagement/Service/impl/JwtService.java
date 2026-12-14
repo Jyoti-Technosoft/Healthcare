@@ -12,7 +12,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Key;
+import java.security.MessageDigest;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -89,8 +91,22 @@ public class JwtService {
     }
 
     private Key getSignKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(secretKey);
-        return Keys.hmacShaKeyFor(keyBytes);
+        String configured = (secretKey != null && !secretKey.isBlank()) ? secretKey.trim() : SECRET;
+        try {
+            byte[] decoded = Decoders.BASE64.decode(configured);
+            if (decoded.length >= 32) {
+                return Keys.hmacShaKeyFor(decoded);
+            }
+        } catch (Exception ignored) {
+            // Non-base64 secret strings (e.g. passphrases, UUIDs, symbols) fall back to SHA-256 256-bit key derivation
+        }
+        try {
+            byte[] hashed = MessageDigest.getInstance("SHA-256")
+                    .digest(configured.getBytes(StandardCharsets.UTF_8));
+            return Keys.hmacShaKeyFor(hashed);
+        } catch (Exception ex) {
+            throw new IllegalStateException("Unable to initialize JWT signing key", ex);
+        }
     }
 
     public String extractUsername(String token) {

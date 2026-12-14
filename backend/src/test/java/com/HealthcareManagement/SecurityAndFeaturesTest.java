@@ -40,7 +40,10 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.nio.charset.StandardCharsets;
@@ -304,5 +307,48 @@ class SecurityAndFeaturesTest {
                         .param("newPassword", "AnotherSecret@2")
                         .param("otp", "654321"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void staleInvalidBearerHeaderDoesNotBreakPublicQueueOrLogin() throws Exception {
+        when(appointmentRepository.findQueueForDate(any())).thenReturn(List.of());
+
+        mockMvc.perform(get("/superAdmin/public/queue")
+                        .header("Authorization", "Bearer malformed.stale.jwt.token"))
+                .andExpect(status().isOk());
+
+        UserInfoDetails principal = patientPrincipal(101L, "dr.sharma@healthcare.com");
+        var auth = new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
+        when(authenticationManager.authenticate(any())).thenReturn(auth);
+        when(jwtService.generateToken("dr.sharma@healthcare.com")).thenReturn("fresh.jwt.token");
+        when(jwtService.getUserIdFromToken("fresh.jwt.token")).thenReturn(101L);
+        when(jwtService.getEmailFromToken("fresh.jwt.token")).thenReturn("dr.sharma@healthcare.com");
+        when(jwtService.getRoleFromToken("fresh.jwt.token")).thenReturn("Doctor");
+
+        mockMvc.perform(post("/superAdmin/loginAdmin")
+                        .header("Authorization", "Bearer malformed.stale.jwt.token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"dr.sharma@healthcare.com\",\"password\":\"Healthcare@123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("fresh.jwt.token"))
+                .andExpect(jsonPath("$.email").value("dr.sharma@healthcare.com"));
+    }
+
+    @Test
+    void jwtServiceSupportsNonBase64AndShortSecrets() {
+        JwtService service = new JwtService();
+        ReflectionTestUtils.setField(service, "secretKey", "my-custom-non-base64_secret!2026");
+        ReflectionTestUtils.setField(service, "jwtExpirationMs", 3_600_000L);
+
+        String token = service.generateToken("dr.sharma@healthcare.com");
+        assertTrue(token != null && !token.isBlank());
+        org.junit.jupiter.api.Assertions.assertEquals("dr.sharma@healthcare.com", service.extractUsername(token));
+    }
+
+    @Test
+    void seedPasswordHashMatchesDefaultSeedPassword() {
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        assertTrue(encoder.matches("Healthcare@123",
+                "$2a$10$XWZvVFebT7iHGcael/99PeGrMAzgL3RASDLZj5Vp1nDt3AZNCAZ3u"));
     }
 }
