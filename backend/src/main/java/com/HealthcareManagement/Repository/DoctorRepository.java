@@ -14,6 +14,7 @@ import java.util.Optional;
 public interface DoctorRepository extends JpaRepository<Doctor,Long> {
     //Optional<Doctor> findByDoctorImageId(Long userId);
 
+    @Query("SELECT d FROM Doctor d LEFT JOIN FETCH d.user")
     List<Doctor> findAll();
     Optional<Doctor> findByDoctorImageName(String imageName);
 

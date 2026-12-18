@@ -28,37 +28,46 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 
     @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return "/health".equals(path)
+                || "/health/".equals(path)
+                || "/api/health".equals(path)
+                || "/superAdmin/loginAdmin".equals(path)
+                || "/auth/registerPatient".equals(path)
+                || path.startsWith("/superAdmin/forgotPassword/")
+                || path.startsWith("/superAdmin/public/");
+    }
+
+    @Override
     protected void doFilterInternal(HttpServletRequest request, jakarta.servlet.http.HttpServletResponse response, jakarta.servlet.FilterChain filterChain) throws jakarta.servlet.ServletException, IOException {
-        HttpServletResponse httpResponse = (HttpServletResponse) response;
-
-        // Allow requests from the specified origin
-        httpResponse.setHeader("Access-Control-Allow-Origin", "http://localhost:3000");
-        httpResponse.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-        httpResponse.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-        httpResponse.setHeader("Access-Control-Max-Age", "3600");
-
-//        chain.doFilter(request, response);
-
         String authHeader = request.getHeader("Authorization");
         String token = null;
         String email = null;
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             token = authHeader.substring(7);
-            email = jwtService.extractUsername(token);
-        }
-        else {
-            System.out.println("Unauthorized Access");
+            try {
+                email = jwtService.extractUsername(token);
+            } catch (Exception ex) {
+                logger.debug("Ignoring invalid/expired JWT token: " + ex.getMessage());
+                SecurityContextHolder.clearContext();
+            }
         }
 
         if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            UserDetails userDetails = adminService.loadUserByUsername(email);
-            if (jwtService.validateToken(token, userDetails)) {
-                logger.debug("Token is valid");
-                UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-                authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(authToken);
-            } else {
-                logger.debug("Token validation failed");
+            try {
+                UserDetails userDetails = adminService.loadUserByUsername(email);
+                if (jwtService.validateToken(token, userDetails)) {
+                    logger.debug("Token is valid");
+                    UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                    authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(authToken);
+                } else {
+                    logger.debug("Token validation failed");
+                }
+            } catch (Exception ex) {
+                logger.debug("Ignoring JWT authentication failure: " + ex.getMessage());
+                SecurityContextHolder.clearContext();
             }
         }
 

@@ -3,6 +3,7 @@ package com.HealthcareManagement.Controller;
 import com.HealthcareManagement.Model.*;
 import com.HealthcareManagement.Repository.AppointmentRepository;
 import com.HealthcareManagement.Repository.DoctorLeaveRepository;
+import com.HealthcareManagement.Service.AuditLogService;
 import com.HealthcareManagement.Service.ReceptionistService;
 import io.swagger.annotations.Api;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +18,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @RestController
-@CrossOrigin(origins = "http://localhost:3000", methods = {RequestMethod.OPTIONS, RequestMethod.GET, RequestMethod.POST}, allowCredentials = "true")
 @RequestMapping("/receptionist")
 @Api(value = "Receptionist Controller", tags = "Receptionist Controller", description = "APIs for Receptionist-related operations")
 public class ReceptionistController {
@@ -31,6 +31,9 @@ public class ReceptionistController {
     @Autowired
     DoctorLeaveRepository doctorLeaveRepository;
 
+    @Autowired
+    AuditLogService auditLogService;
+
     @PutMapping("/auth/updateReceptionistProfile/{userId}")
     @PreAuthorize("hasAuthority('Receptionist')")
     public ResponseEntity<String> UpdateProfile(@PathVariable Long userId, @RequestBody UserDTO userDTO, @RequestHeader("Authorization") String authHeader){
@@ -43,7 +46,7 @@ public class ReceptionistController {
     }
 
     @GetMapping("/auth/searchPatient")
-    @PreAuthorize("hasAuthority('Receptionist')")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin')")
     public List<Map<String, Object>> searchPatients(@RequestParam String query) {
         List<Object[]> resultList = receptionistService.searchPatients(query);
         return convertResultListToMapList(resultList);
@@ -75,45 +78,46 @@ public class ReceptionistController {
     }
 
     @PostMapping("/auth/bookAppointment")
-    @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin','Patient')")
     public ResponseEntity<String> BookAppointment( @RequestBody UserDTO userDTO, @RequestHeader("Authorization") String authHeader){
-        try{
-            return receptionistService.bookAppointment(userDTO);
-        }catch (Exception e){
-            e.printStackTrace();
-            throw e;
+        ResponseEntity<String> response = receptionistService.bookAppointment(userDTO);
+        if (response.getStatusCode().is2xxSuccessful()) {
+            auditLogService.log("APPOINTMENT_BOOKED", "Appointment", userDTO.getAppointmentDate(),
+                    "Booked slot " + userDTO.getAppointmentTime() + " for doctor #" + userDTO.getDoctorId());
         }
+        return response;
     }
     @GetMapping("/auth/availableSlots")
-    @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin','Patient')")
     public ResponseEntity<Map<String, Integer>> getAppointmentSlots(
             @RequestParam("doctorId") Long doctorId,
             @RequestParam("date") String date) {
 
         LocalDate appointmentDate = LocalDate.parse(date);
 
+        // Fetch all booked time ranges for this doctor & date in a single query
+        List<String> bookedTimes = appointmentRepository.findAppointmentTimesByDoctorIdAndDate(doctorId, date);
+
         // Initialize a map to store available slots for each hour
         TreeMap<String, Integer> availableSlotsMap = new TreeMap<>();
 
-        // Iterate through each hour of the day from 0:00 to 23:00 (24-hour format)
+        // Iterate through each hour of the day from 09:00 to 16:00
         for (int hour = 9; hour < 17; hour++) {
-            // Define the start and end times for the current hour slot
             LocalTime startTime = LocalTime.of(hour, 0);
-            LocalTime endTime = LocalTime.of(hour + 1, 0); // Assuming appointments are for the entire hour
+            LocalTime endTime = LocalTime.of(hour + 1, 0);
 
-            // Format the start and end times as time range string "HH:mm - HH:mm"
             String startTimeString = startTime.toString();
             String endTimeString = endTime.toString();
             String timeRange = startTimeString + " to " + endTimeString;
 
-            // Count appointments within the hour
-            int totalAppointmentsWithinHour = appointmentRepository.countAppointmentsByDoctorIdAndDateTimeRange(
-                    doctorId, date, startTimeString, endTimeString);
+            int totalAppointmentsWithinHour = 0;
+            for (String time : bookedTimes) {
+                if (time != null && time.compareTo(startTimeString) >= 0 && time.compareTo(endTimeString) <= 0) {
+                    totalAppointmentsWithinHour++;
+                }
+            }
 
-            // Calculate available slots
             int remainingSlots = 20 - totalAppointmentsWithinHour;
-
-            // Store available slots for this hour range
             availableSlotsMap.put(timeRange, remainingSlots);
         }
 
@@ -124,7 +128,7 @@ public class ReceptionistController {
 
 
     @GetMapping("/auth/patientConsultationCharge")
-    @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin','Patient')")
     public ResponseEntity<String> getConsultationCharge(@RequestParam("patientId") Long patientId,@RequestParam("doctorId") Long doctorId, @RequestParam("date") String appointmentDate) {
         try{
             return receptionistService.calculateConsultationCharge(patientId,doctorId,appointmentDate);
@@ -135,7 +139,7 @@ public class ReceptionistController {
     }
 
     @GetMapping("/auth/getAppointments/{userId}")
-    @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin')")
     public List<Appointment> getAppointment(@PathVariable Long userId){
         try{
             return receptionistService.getAllAppointments(userId);
@@ -145,7 +149,7 @@ public class ReceptionistController {
         }
     }
     @GetMapping("/auth/getAppointments")
-    @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin')")
     public List<Appointment> getAllAppointments(){
         try{
             return receptionistService.getAllAppointments();
@@ -156,7 +160,7 @@ public class ReceptionistController {
     }
 
     @GetMapping("/auth/getDoctors")
-    @PreAuthorize("hasAnyAuthority('Receptionist','Admin','Patient')")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin','Patient')")
     public List<Doctor> getAllDoctors(){
         try{
             return receptionistService.getAllDoctors();
@@ -168,14 +172,14 @@ public class ReceptionistController {
 
 
     @GetMapping("/auth/allPatientsList")
-    @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin')")
     public List<Patient> displayPatient() {
        return receptionistService.getAllPatients();
     }
 
 
     @PutMapping("/auth/todayAppointment")
-    @PreAuthorize("hasAuthority('Receptionist')")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin')")
     public ResponseEntity<String> updateArrivalStatus(@RequestParam("appointmentIds") List<Long> appointmentIds) {
         List<Appointment> appointments = appointmentRepository.findAllById(appointmentIds);
 
@@ -184,17 +188,60 @@ public class ReceptionistController {
         }
         appointments.forEach(appointment -> {
             appointment.setArrive("1");
+            appointment.setUpdatedTime(java.time.LocalDateTime.now());
             appointmentRepository.save(appointment);
         });
 
         return new ResponseEntity<>("Arrival status updated successfully", HttpStatus.OK);
     }
 
+    @PutMapping("/auth/updateAppointmentStatus/{appointmentId}")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin')")
+    public ResponseEntity<String> updateSingleAppointmentStatus(
+            @PathVariable Long appointmentId,
+            @RequestParam("arrive") String arrive) {
+        if (!Arrays.asList("0", "1", "-1").contains(arrive)) {
+            return ResponseEntity.badRequest().body("Invalid status value. Allowed values: 0, 1, -1");
+        }
+        Optional<Appointment> optionalAppointment = appointmentRepository.findById(appointmentId);
+        if (optionalAppointment.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Appointment not found");
+        }
+        Appointment appointment = optionalAppointment.get();
+        appointment.setArrive(arrive);
+        appointment.setUpdatedTime(java.time.LocalDateTime.now());
+        appointmentRepository.save(appointment);
+        auditLogService.log("APPOINTMENT_STATUS_UPDATED", "Appointment", String.valueOf(appointmentId),
+                "Updated status to " + arrive);
+        return ResponseEntity.ok("Appointment status updated successfully");
+    }
+
+    @PutMapping("/auth/recordVitals/{appointmentId}")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Doctor','Admin','SuperAdmin')")
+    public ResponseEntity<?> recordVitals(
+            @PathVariable Long appointmentId,
+            @RequestBody UserDTO userDTO) {
+        Optional<Appointment> optionalAppointment = appointmentRepository.findById(appointmentId);
+        if (optionalAppointment.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Appointment not found"));
+        }
+        Appointment appointment = optionalAppointment.get();
+        if (userDTO.getBloodPressure() != null) appointment.setBloodPressure(userDTO.getBloodPressure());
+        if (userDTO.getTemperature() != null) appointment.setTemperature(userDTO.getTemperature());
+        if (userDTO.getPulseRate() != null) appointment.setPulseRate(userDTO.getPulseRate());
+        if (userDTO.getSpo2() != null) appointment.setSpo2(userDTO.getSpo2());
+        if (userDTO.getChiefComplaint() != null) appointment.setChiefComplaint(userDTO.getChiefComplaint());
+        appointment.setUpdatedTime(java.time.LocalDateTime.now());
+        appointmentRepository.save(appointment);
+        auditLogService.log("VITALS_RECORDED", "Appointment", String.valueOf(appointmentId), "Recorded triage vitals");
+        return ResponseEntity.ok(Map.of("message", "Triage vitals recorded successfully"));
+    }
+
     @GetMapping("/auth/getAllDoctorsLeaveRequest")
-    @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin','SuperAdmin')")
     public List<DoctorLeave> getAllDoctorsLeaveRequest(){
         try{
-            return doctorLeaveRepository.findAll();
+            return doctorLeaveRepository.findAllWithDetails();
         }catch(Exception e){
             e.printStackTrace();
             throw e;

@@ -2,6 +2,7 @@ package com.HealthcareManagement.Service.impl;
 
 import com.HealthcareManagement.Model.*;
 import com.HealthcareManagement.Repository.*;
+import com.HealthcareManagement.Service.AccessControlService;
 import com.HealthcareManagement.Service.ReceptionistService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -39,6 +40,10 @@ public class ReceptionistServiceImpl implements ReceptionistService {
     @Autowired
     AppointmentRepository appointmentRepository;
     @Autowired
+    DoctorLeaveRepository doctorLeaveRepository;
+    @Autowired
+    AccessControlService accessControlService;
+    @Autowired
     private PasswordEncoder encoder;
 
     @Override
@@ -56,9 +61,11 @@ public class ReceptionistServiceImpl implements ReceptionistService {
 
                 // Retrieve the associated User entity
                 User user = existingReceptionist.getUser();
+                accessControlService.assertSelfOrAdmin(user.getId());
 
                 // Check if the current password matches
-                if (encoder.matches(userDTO.getCurrentPassword(), user.getPassword())) {
+                boolean wantsPasswordChange = userDTO.getPassword() != null && !userDTO.getPassword().trim().isEmpty();
+                if (!wantsPasswordChange || encoder.matches(userDTO.getCurrentPassword(), user.getPassword())) {
                     // Update the receptionist entity with data from the UserDTO
                     existingReceptionist.setName(userDTO.getName());
                     existingReceptionist.setContact(userDTO.getContact());
@@ -68,8 +75,12 @@ public class ReceptionistServiceImpl implements ReceptionistService {
                     existingReceptionist.setAge(userDTO.getAge());
 
                     // Update the associated User entity with email and password
-                    user.setEmail(userDTO.getEmail());
-                    user.setPassword(encoder.encode(userDTO.getPassword()));
+                    if (userDTO.getEmail() != null && !userDTO.getEmail().trim().isEmpty()) {
+                        user.setEmail(userDTO.getEmail());
+                    }
+                    if (wantsPasswordChange) {
+                        user.setPassword(encoder.encode(userDTO.getPassword()));
+                    }
 
                     // Save changes to receptionist and user entities
                     receptionistRepository.save(existingReceptionist);
@@ -97,16 +108,26 @@ public class ReceptionistServiceImpl implements ReceptionistService {
 
     @Override
     public ResponseEntity<String> bookAppointment(UserDTO userDTO) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        Long loggedInUserId = ((UserInfoDetails) authentication.getPrincipal()).getId();
+        Long loggedInUserId = accessControlService.getCurrentUserId();
 
         Long doctorId = userDTO.getDoctorId();
         Long patientId = userDTO.getPatientId();
+        if (!accessControlService.hasAnyRole("Receptionist", "Admin", "SuperAdmin")) {
+            Patient currentPatient = accessControlService.resolveCurrentPatient();
+            patientId = currentPatient.getId();
+        }
         String appointmentDate = userDTO.getAppointmentDate();
         String appointmentTimeRange = userDTO.getAppointmentTime();
+        if (appointmentDate == null || appointmentTimeRange == null) {
+            return ResponseEntity.badRequest().body("Appointment date and time are required.");
+        }
+        LocalDate parsedDate = LocalDate.parse(appointmentDate);
+        if (parsedDate.isBefore(LocalDate.now())) {
+            return ResponseEntity.badRequest().body("Cannot book an appointment in the past.");
+        }
         String[] timeRangeParts = appointmentTimeRange.split(" to ");
         if (timeRangeParts.length != 2) {
-            return ResponseEntity.badRequest().body("Invalid appointment time format. Please enter in the format 'start time to end time', e.g., '10 AM to 11 AM'.");
+            return ResponseEntity.badRequest().body("Invalid appointment time format. Please enter in the format 'start time to end time', e.g., '09:00 to 10:00'.");
         }
         // Validate doctor ID
         Optional<Doctor> doctorOptional = doctorRepository.findById(doctorId);
@@ -118,6 +139,29 @@ public class ReceptionistServiceImpl implements ReceptionistService {
         Optional<Patient> patientOptional = patientRepository.findById(patientId);
         if (patientOptional.isEmpty()) {
             return ResponseEntity.badRequest().body("Patient with ID " + patientId + " does not exist.");
+        }
+
+        // Validate slot capacity and doctor leave BEFORE saving
+        int existingInSlot = appointmentRepository.countAppointmentsByDoctorIdAndDateTimeRange(
+                doctorId, appointmentDate, timeRangeParts[0], timeRangeParts[1]);
+        if (existingInSlot >= 20) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("All appointment slots are full for the selected doctor within the specified hour.");
+        }
+        List<DoctorLeave> doctorLeaves = doctorLeaveRepository.findByDoctorId(doctorId);
+        for (DoctorLeave leave : doctorLeaves) {
+            if (appointmentDate.compareTo(leave.getFromDate()) >= 0
+                    && appointmentDate.compareTo(leave.getToDate()) <= 0) {
+                if (leave.getFromTime() == null || leave.getToTime() == null
+                        || leave.getFromTime().trim().isEmpty()
+                        || leave.getFromTime().equals(leave.getToTime())) {
+                    return ResponseEntity.badRequest().body("Selected doctor is on leave on " + appointmentDate);
+                }
+                if (timeRangeParts[0].compareTo(leave.getFromTime()) >= 0
+                        && timeRangeParts[0].compareTo(leave.getToTime()) < 0) {
+                    return ResponseEntity.badRequest().body("Selected doctor is unavailable during this time slot.");
+                }
+            }
         }
 
         // Check if the patient has booked an appointment before
@@ -188,18 +232,6 @@ public class ReceptionistServiceImpl implements ReceptionistService {
         Appointment appointment = convertToAppointment(userDTO, patientOptional.get(), doctor, consultationCharge, consultationChargeType, loggedInUserId);
         appointmentRepository.save(appointment);
 
-        // Count the number of appointments within the specified hour
-        int totalAppointmentsWithinHour = appointmentRepository.countAppointmentsByDoctorIdAndDateTimeRange(
-                doctorId, appointmentDate, timeRangeParts[0], timeRangeParts[1]);
-
-        // Log the number of remaining slots
-        int remainingSlots = 20 - totalAppointmentsWithinHour;
-        System.out.println("Remaining appointment slots within the specified hour: " + remainingSlots);
-
-        // Check if the total appointments within the hour exceed the limit
-        if (totalAppointmentsWithinHour == 0) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("All appointment slots are full for the selected doctor within the specified hour.");
-        }
         return ResponseEntity.ok("Appointment booked successfully!");
     }
 
@@ -210,6 +242,9 @@ public class ReceptionistServiceImpl implements ReceptionistService {
 
     @Override
     public ResponseEntity<String> calculateConsultationCharge(Long patientId, Long doctorId, String appointDate) {
+        if (!accessControlService.hasAnyRole("Receptionist", "Admin", "SuperAdmin")) {
+            patientId = accessControlService.resolveCurrentPatient().getId();
+        }
         // Validate doctor ID
         Optional<Doctor> doctorOptional = doctorRepository.findById(doctorId);
         if (doctorOptional.isEmpty()) {
@@ -275,8 +310,7 @@ public class ReceptionistServiceImpl implements ReceptionistService {
 
     @Override
     public List<Patient> getAllPatients() {
-        List<Patient> patients = patientRepository.findAll();
-        return patients;
+        return patientRepository.findAllWithDetails();
     }
 
     @Override
@@ -286,7 +320,7 @@ public class ReceptionistServiceImpl implements ReceptionistService {
 
     @Override
     public List<Appointment> getAllAppointments() {
-        return appointmentRepository.findAll();
+        return appointmentRepository.findAllWithDetails();
     }
 
     @Override

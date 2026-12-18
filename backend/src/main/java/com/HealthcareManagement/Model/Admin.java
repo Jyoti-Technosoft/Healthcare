@@ -1,6 +1,5 @@
 package com.HealthcareManagement.Model;
 
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
@@ -21,7 +20,6 @@ public class Admin {
 
     @OneToOne
     @JoinColumn(name = "user_id")
-    @JsonManagedReference
     private User user;
 
     @Column(name = "created_time")

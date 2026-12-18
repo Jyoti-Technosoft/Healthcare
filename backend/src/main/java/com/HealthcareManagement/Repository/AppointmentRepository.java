@@ -17,6 +17,11 @@ public interface AppointmentRepository extends JpaRepository<Appointment,Long> {
 
     int countAppointmentsByPatientId(Long patientId);
 
+    @Query("SELECT a.appointmentTime FROM Appointment a WHERE a.doctor.id = :doctorId AND a.appointmentDate = :appointmentDate")
+    List<String> findAppointmentTimesByDoctorIdAndDate(
+            @Param("doctorId") Long doctorId,
+            @Param("appointmentDate") String appointmentDate);
+
     @Query("SELECT COUNT(a) FROM Appointment a " +
             "WHERE a.doctor.id = :doctorId " +
             "AND a.appointmentDate = :appointmentDate " +
@@ -26,7 +31,6 @@ public interface AppointmentRepository extends JpaRepository<Appointment,Long> {
             @Param("appointmentDate") String appointmentDate,
             @Param("startTime") String startTime,
             @Param("endTime") String endTime);
-
 
     @Query("SELECT COUNT(a) FROM Appointment a " +
             "WHERE a.doctor.id = :doctorId " +
@@ -114,16 +118,45 @@ public interface AppointmentRepository extends JpaRepository<Appointment,Long> {
             "WHERE a.doctor.id = :doctorId")
     List getAppointmentsWithPatientName(@Param("doctorId") Long doctorId);
 
-    @Query("SELECT a FROM Appointment a WHERE a.doctor.id = :doctorId")
-    List<Appointment> findByDoctorId(Long doctorId);
+    @Query("SELECT a FROM Appointment a " +
+            "LEFT JOIN FETCH a.patient p LEFT JOIN FETCH p.user LEFT JOIN FETCH p.createdBy LEFT JOIN FETCH p.updatedBy " +
+            "LEFT JOIN FETCH a.doctor d LEFT JOIN FETCH d.user " +
+            "LEFT JOIN FETCH a.createdBy LEFT JOIN FETCH a.updatedBy " +
+            "ORDER BY a.id DESC")
+    List<Appointment> findAllWithDetails();
 
-    @Query("SELECT a FROM Appointment a WHERE a.patient.id = :patientId")
-    List<Appointment> findByPatientId(Long patientId);
+    @Query("SELECT a FROM Appointment a " +
+            "LEFT JOIN FETCH a.patient p LEFT JOIN FETCH p.user LEFT JOIN FETCH p.createdBy LEFT JOIN FETCH p.updatedBy " +
+            "LEFT JOIN FETCH a.doctor d LEFT JOIN FETCH d.user " +
+            "LEFT JOIN FETCH a.createdBy LEFT JOIN FETCH a.updatedBy " +
+            "WHERE a.doctor.id = :doctorId ORDER BY a.id DESC")
+    List<Appointment> findByDoctorId(@Param("doctorId") Long doctorId);
 
-    @Query("SELECT a FROM Appointment a WHERE a.doctor.id = :doctorId AND a NOT IN (SELECT hr.appointment FROM HealthReport hr) ORDER BY a.appointmentDate ASC")
-    List<Appointment> findAppointmentsWithoutHealthReport(Long doctorId);
+    @Query("SELECT a FROM Appointment a " +
+            "LEFT JOIN FETCH a.patient p LEFT JOIN FETCH p.user LEFT JOIN FETCH p.createdBy LEFT JOIN FETCH p.updatedBy " +
+            "LEFT JOIN FETCH a.doctor d LEFT JOIN FETCH d.user " +
+            "LEFT JOIN FETCH a.createdBy LEFT JOIN FETCH a.updatedBy " +
+            "WHERE a.patient.id = :patientId ORDER BY a.id DESC")
+    List<Appointment> findByPatientId(@Param("patientId") Long patientId);
+
+    @Query("SELECT a FROM Appointment a " +
+            "LEFT JOIN FETCH a.patient p LEFT JOIN FETCH p.user LEFT JOIN FETCH p.createdBy LEFT JOIN FETCH p.updatedBy " +
+            "LEFT JOIN FETCH a.doctor d LEFT JOIN FETCH d.user " +
+            "LEFT JOIN FETCH a.createdBy LEFT JOIN FETCH a.updatedBy " +
+            "WHERE a.doctor.id = :doctorId AND a NOT IN (SELECT hr.appointment FROM HealthReport hr) " +
+            "ORDER BY a.appointmentDate DESC, a.id DESC")
+    List<Appointment> findAppointmentsWithoutHealthReport(@Param("doctorId") Long doctorId);
 
 
-    @Query("SELECT DISTINCT a.patient FROM Appointment a WHERE a.doctor.id = :doctorId")
-    List<Patient> getPatientsForDoctor(Long doctorId);
+    @Query("SELECT DISTINCT p FROM Appointment a JOIN a.patient p " +
+            "LEFT JOIN FETCH p.user LEFT JOIN FETCH p.createdBy LEFT JOIN FETCH p.updatedBy " +
+            "WHERE a.doctor.id = :doctorId ORDER BY p.id DESC")
+    List<Patient> getPatientsForDoctor(@Param("doctorId") Long doctorId);
+
+    @Query("SELECT a FROM Appointment a " +
+            "LEFT JOIN FETCH a.patient p " +
+            "LEFT JOIN FETCH a.doctor d " +
+            "WHERE a.appointmentDate = :appointmentDate AND (a.arrive IS NULL OR a.arrive <> '-1') " +
+            "ORDER BY a.appointmentTime ASC, a.id ASC")
+    List<Appointment> findQueueForDate(@Param("appointmentDate") String appointmentDate);
 }

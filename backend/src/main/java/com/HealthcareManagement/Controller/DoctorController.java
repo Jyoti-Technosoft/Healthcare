@@ -4,10 +4,16 @@ import com.HealthcareManagement.Model.*;
 import com.HealthcareManagement.Repository.AppointmentRepository;
 import com.HealthcareManagement.Repository.DoctorLeaveRepository;
 import com.HealthcareManagement.Repository.DoctorRepository;
+import com.HealthcareManagement.Service.AccessControlService;
+import com.HealthcareManagement.Service.AuditLogService;
 import com.HealthcareManagement.Service.DoctorService;
+import com.HealthcareManagement.Service.PdfExportService;
 import io.swagger.annotations.Api;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -18,7 +24,6 @@ import java.util.List;
 import java.util.Optional;
 
 @RestController
-@CrossOrigin(origins = "http://localhost:3000", methods = {RequestMethod.OPTIONS, RequestMethod.GET, RequestMethod.POST}, allowCredentials = "true")
 @RequestMapping("/doctor")
 @Api(value = "Doctor Controller", tags = "Doctor Controller", description = "APIs for doctor-related operations")
 
@@ -34,20 +39,24 @@ public class DoctorController {
     @Autowired
     DoctorLeaveRepository doctorLeaveRepository;
 
+    @Autowired
+    AccessControlService accessControlService;
+
+    @Autowired
+    PdfExportService pdfExportService;
+
+    @Autowired
+    AuditLogService auditLogService;
+
     @GetMapping("/auth/getDoctor/{userId}")
-    @PreAuthorize("hasAuthority('Doctor')")
+    @PreAuthorize("hasAnyAuthority('Doctor','Admin','SuperAdmin')")
     public ResponseEntity<?> getDoctor(@PathVariable Long userId) {
-        try {
-            Doctor doctor = doctorService.getDoctorByUserId(userId);
-            if (doctor != null) {
-                return new ResponseEntity<>(doctor, HttpStatus.OK);
-            } else{
-                return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
+        accessControlService.assertSelfOrAdmin(userId);
+        Doctor doctor = doctorService.getDoctorByUserId(userId);
+        if (doctor != null) {
+            return new ResponseEntity<>(doctor, HttpStatus.OK);
         }
+        return new ResponseEntity<>(HttpStatus.NOT_FOUND);
     }
 
     @PutMapping("/auth/updateDoctorProfile/{userId}")
@@ -128,8 +137,12 @@ public class DoctorController {
     @PreAuthorize("hasAuthority('Doctor')")
     public ResponseEntity<String> healthReport(@RequestBody UserDTO userDTO){
         try {
-
-            return doctorService.healthReport(userDTO);
+            ResponseEntity<String> response = doctorService.healthReport(userDTO);
+            if (response.getStatusCode().is2xxSuccessful()) {
+                auditLogService.log("HEALTH_REPORT_CREATED", "Appointment",
+                        String.valueOf(userDTO.getAppointmentId()), "Recorded clinical diagnosis and prescription");
+            }
+            return response;
         } catch (Exception e) {
             e.printStackTrace(); // Log the exception
             throw e; // Rethrow the exception
@@ -137,7 +150,7 @@ public class DoctorController {
     }
 
     @GetMapping("/auth/allHealthReport")
-    @PreAuthorize("hasAnyAuthority('Patient','Doctor')")
+    @PreAuthorize("hasAnyAuthority('Patient','Doctor','Receptionist','Admin','SuperAdmin')")
     public ResponseEntity<List<HealthReport>> fetchHealthReport(){
         try {
             List<HealthReport> healthReport = doctorService.getAllHealthreport();
@@ -155,36 +168,42 @@ public class DoctorController {
     }
 
     @GetMapping("/auth/healthReport/{appointmentId}")
-    @PreAuthorize("hasAnyAuthority('Patient','Doctor')")
+    @PreAuthorize("hasAnyAuthority('Patient','Doctor','Receptionist','Admin','SuperAdmin')")
     public ResponseEntity<List<HealthReport>> fetchHealthReport(@PathVariable Long appointmentId){
-        try {
-            List<HealthReport> healthReport = doctorService.getHealthreport(appointmentId);
-            if (healthReport != null) {
-                // Return health report with prescriptions
-                return ResponseEntity.ok(healthReport);
-            } else {
-                // Health report not found
-                return ResponseEntity.notFound().build();
-            }
-        } catch (Exception e) {
-            e.printStackTrace(); // Log the exception
-            throw e; // Rethrow the exception
+        List<HealthReport> healthReport = doctorService.getHealthreport(appointmentId);
+        if (healthReport != null) {
+            return ResponseEntity.ok(healthReport);
         }
+        return ResponseEntity.notFound().build();
+    }
+
+    @GetMapping("/auth/healthReport/{appointmentId}/pdf")
+    @PreAuthorize("hasAnyAuthority('Patient','Doctor','Receptionist','Admin','SuperAdmin')")
+    public ResponseEntity<byte[]> downloadHealthReportPdf(@PathVariable Long appointmentId) {
+        List<HealthReport> reports = doctorService.getHealthreport(appointmentId);
+        if (reports == null || reports.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        HealthReport report = reports.get(0);
+        accessControlService.assertAppointmentAccess(report.getAppointment());
+
+        byte[] pdfBytes = pdfExportService.generateHealthReportPdf(report);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.attachment()
+                .filename("AegisHealth-Prescription-APT-" + appointmentId + ".pdf")
+                .build());
+        return new ResponseEntity<>(pdfBytes, headers, HttpStatus.OK);
     }
 
     @PostMapping("/auth/doctorLeaveRequest/{doctorId}")
     @PreAuthorize("hasAuthority('Doctor')")
     public ResponseEntity<String> doctorLeaveRequest(@PathVariable Long doctorId,@RequestBody UserDTO userDTO){
-        try{
-            return doctorService.doctorLeaveRequest(doctorId,userDTO);
-        }catch(Exception e){
-            e.printStackTrace();
-            throw e;
-        }
+        return doctorService.doctorLeaveRequest(doctorId,userDTO);
     }
 
     @GetMapping("/auth/getDoctorLeaveRequest/{doctorId}")
-    @PreAuthorize("hasAnyAuthority('Doctor','Receptionist')")
+    @PreAuthorize("hasAnyAuthority('Doctor','Receptionist','Admin','SuperAdmin','Patient')")
     public ResponseEntity<List<DoctorLeave>> getDoctorLeaveRequest(@PathVariable Long doctorId) {
         try {
             Optional<Doctor> existingDoctor = doctorRepository.findById(doctorId);

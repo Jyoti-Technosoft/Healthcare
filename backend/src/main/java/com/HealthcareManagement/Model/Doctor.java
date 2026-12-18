@@ -1,6 +1,5 @@
 package com.HealthcareManagement.Model;
 
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.Builder;
 import org.springframework.web.multipart.MultipartFile;
@@ -29,8 +28,7 @@ public class Doctor {
     private String visitingDays;
     private String doctorImageName;
 
-    @Lob
-    @Column(name = "imagedata",length = 1000)
+    @Column(name = "imagedata", columnDefinition = "bytea")
     private byte[] doctorImageData;
 
     private String consultationCharge;
@@ -38,7 +36,6 @@ public class Doctor {
 
     @OneToOne
     @JoinColumn(name = "user_id")
-    @JsonManagedReference
     private User user;
 
     public Doctor(){

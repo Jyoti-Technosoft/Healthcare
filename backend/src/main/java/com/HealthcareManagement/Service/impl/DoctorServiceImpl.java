@@ -2,6 +2,7 @@ package com.HealthcareManagement.Service.impl;
 
 import com.HealthcareManagement.Model.*;
 import com.HealthcareManagement.Repository.*;
+import com.HealthcareManagement.Service.AccessControlService;
 import com.HealthcareManagement.Service.DoctorService;
 import com.HealthcareManagement.Service.ImageUtils;
 import jakarta.persistence.EntityNotFoundException;
@@ -44,6 +45,9 @@ public class DoctorServiceImpl implements DoctorService {
     DoctorLeaveRepository doctorLeaveRepository;
 
     @Autowired
+    AccessControlService accessControlService;
+
+    @Autowired
     private PasswordEncoder encoder;
     @Autowired
     private JavaMailSender javaMailSender;
@@ -72,10 +76,11 @@ public class DoctorServiceImpl implements DoctorService {
 
                 // Retrieve the associated User entity
                 User user = existingDoctor.getUser();
+                accessControlService.assertSelfOrAdmin(user.getId());
 
                 // Check if the current password matches
                 if (encoder.matches(userDTO.getCurrentPassword(), user.getPassword())) {
-                    // Update the receptionist entity with data from the UserDTO
+                    // Update the doctor entity with data from the UserDTO
                     existingDoctor.setName(userDTO.getName());
                     existingDoctor.setContact(userDTO.getContact());
                     existingDoctor.setGender(userDTO.getGender());
@@ -83,15 +88,26 @@ public class DoctorServiceImpl implements DoctorService {
                     existingDoctor.setAddress(userDTO.getAddress());
                     existingDoctor.setAge(userDTO.getAge());
 
-                    // Update the associated User entity with email and password
-                    user.setEmail(userDTO.getEmail());
-                    user.setPassword(encoder.encode(userDTO.getPassword()));
+                    // Update Doctor Work Details
+                    if (userDTO.getQualification() != null) existingDoctor.setQualification(userDTO.getQualification());
+                    if (userDTO.getDesignation() != null) existingDoctor.setDesignation(userDTO.getDesignation());
+                    if (userDTO.getSpecialities() != null) existingDoctor.setSpecialities(userDTO.getSpecialities());
+                    if (userDTO.getDepartment() != null) existingDoctor.setDepartment(userDTO.getDepartment());
+                    if (userDTO.getMorningTiming() != null) existingDoctor.setMorningTiming(userDTO.getMorningTiming());
+                    if (userDTO.getEveningTiming() != null) existingDoctor.setEveningTiming(userDTO.getEveningTiming());
+                    if (userDTO.getVisitingDays() != null) existingDoctor.setVisitingDays(userDTO.getVisitingDays());
 
-                    // Save changes to receptionist and user entities
+                    // Update the associated User entity with email and optional password
+                    user.setEmail(userDTO.getEmail());
+                    if (userDTO.getPassword() != null && !userDTO.getPassword().trim().isEmpty()) {
+                        user.setPassword(encoder.encode(userDTO.getPassword()));
+                    }
+
+                    // Save changes to doctor and user entities
                     doctorRepository.save(existingDoctor);
                     userRepository.save(user);
 
-                    return ResponseEntity.ok("Receptionist profile and user details updated successfully");
+                    return ResponseEntity.ok("Doctor profile and user details updated successfully");
                 } else {
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Current password is incorrect");
                 }
@@ -128,28 +144,19 @@ public class DoctorServiceImpl implements DoctorService {
 
     @Override
     public List<HealthReport> getAllHealthreport() {
-        List<HealthReport> healthReports = healthReportRepository.findAll();
-        if (!healthReports.isEmpty()) {
-            // Iterate through each health report and fetch prescriptions for each one
-            for (HealthReport healthReport : healthReports) {
-                List<Medication> prescriptions = medicationRepository.findByHealthReportId(healthReport.getId());
-                healthReport.setPrescriptions(prescriptions);
-            }
+        if (!accessControlService.hasAnyRole("SuperAdmin", "Admin", "Doctor", "Receptionist")) {
+            return healthReportRepository.findByPatientUserId(accessControlService.getCurrentUserId());
         }
-        return healthReports;
+        return healthReportRepository.findAllWithDetails();
     }
 
     @Override
     public List<HealthReport> getHealthreport(Long appointmentId) {
-        List<HealthReport> healthReports = healthReportRepository.findByAppointmentId(appointmentId);
-        if (!healthReports.isEmpty()) {
-            // Iterate through each health report and fetch prescriptions for each one
-            for (HealthReport healthReport : healthReports) {
-                List<Medication> prescriptions = medicationRepository.findByHealthReportId(healthReport.getId());
-                healthReport.setPrescriptions(prescriptions);
-            }
+        List<HealthReport> reports = healthReportRepository.findByAppointmentId(appointmentId);
+        if (!reports.isEmpty()) {
+            accessControlService.assertAppointmentAccess(reports.get(0).getAppointment());
         }
-        return healthReports;
+        return reports;
     }
 
     @Override
@@ -161,6 +168,9 @@ public class DoctorServiceImpl implements DoctorService {
             Optional<Doctor> existingDoctor = doctorRepository.findById(doctorId);
             if (existingDoctor.isPresent()) {
                 Doctor existingDocId = existingDoctor.get();
+                if (existingDocId.getUser() != null) {
+                    accessControlService.assertSelfOrAdmin(existingDocId.getUser().getId());
+                }
                 DoctorLeave doctorLeave = convertToDoctorLeaveRequest(userDTO, existingDocId, loggedInUserId);
 
                 String fromTime, toTime;

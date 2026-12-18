@@ -43,6 +43,12 @@ public class Appointment {
     private String paymentMode;
     private String arrive;
 
+    private String bloodPressure;
+    private String temperature;
+    private String pulseRate;
+    private String spo2;
+    private String chiefComplaint;
+
 
     @Transient
     private static Map<String, Integer> appointmentsPerHour = new HashMap<>();
@@ -158,5 +164,45 @@ public class Appointment {
 
     public void setArrive(String arrive) {
         this.arrive = arrive;
+    }
+
+    public String getBloodPressure() {
+        return bloodPressure;
+    }
+
+    public void setBloodPressure(String bloodPressure) {
+        this.bloodPressure = bloodPressure;
+    }
+
+    public String getTemperature() {
+        return temperature;
+    }
+
+    public void setTemperature(String temperature) {
+        this.temperature = temperature;
+    }
+
+    public String getPulseRate() {
+        return pulseRate;
+    }
+
+    public void setPulseRate(String pulseRate) {
+        this.pulseRate = pulseRate;
+    }
+
+    public String getSpo2() {
+        return spo2;
+    }
+
+    public void setSpo2(String spo2) {
+        this.spo2 = spo2;
+    }
+
+    public String getChiefComplaint() {
+        return chiefComplaint;
+    }
+
+    public void setChiefComplaint(String chiefComplaint) {
+        this.chiefComplaint = chiefComplaint;
     }
 }
